@@ -195,6 +195,13 @@ An earlier private prototype used [bmerry/sunsniff](https://github.com/bmerry/su
 The independent reader replaces that table.
 The MQTT adapter keeps the existing entity IDs.
 
+## Support my work
+
+If this project has helped you, you can [sponsor me on GitHub](https://github.com/sponsors/mneveroff) or [buy me a pint via Stripe or crypto](https://neveroff.dev/blog/2024-03-12-stripe-payment-link-file-download-with-email#support-me-directly).
+
+If you're in the UK and already planning to switch to Octopus Energy, you can use [my referral link](https://share.octopus.energy/vivid-trumpet-837).
+If your switch qualifies, both you and I receive account credit.
+
 ## Licence
 
 [MIT](LICENSE) for the current implementation.
