@@ -162,6 +162,23 @@ reply: a5 | dev | a1 | type | flag | seq | len | payload
 `RELAY=1` is a research mode: it forwards the logger's sessions to the real cloud servers and logs both directions raw.
 The capture behind the table above was made this way.
 
+## Monitoring the feed
+
+Subscribe to `sunsynk/status` for the MQTT connection and check `sunsynk/realtime/availability` and `sunsynk/settings/availability` independently.
+After MQTT reconnects, each stream waits for its next valid report before returning online.
+The corresponding `sunsynk/realtime/state` and `sunsynk/settings/state` JSON messages carry `received_at` in UTC, stamped by the reader.
+Home Assistant exposes these as `sensor.sunsynk_realtime_received_at` and `sensor.sunsynk_settings_received_at` by default.
+The separate `sensor.sunsynk_last_report` shows the inverter clock and can drift.
+
+For example, alert if the connection or real-time stream goes offline, or if its receipt time is more than 900 seconds old.
+Treat a missing timestamp as unknown until the first report.
+Settings alone can keep arriving when measurements stop.
+A retained message on subscription does not prove that the feed is live.
+
+Configure notifications in the system consuming these signals.
+If upgrading a deployment with direct HTTP push monitoring, move those alerts to a subscriber before switching readers.
+The reader no longer sends monitoring webhooks.
+
 ## Reporting another model
 
 Please open an issue with the inverter model, phase configuration, logger make and model, Ethernet or Wi-Fi, and firmware versions if known.

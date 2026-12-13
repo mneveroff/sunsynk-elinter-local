@@ -15,7 +15,7 @@ local DNS records. It speaks a plain-TCP framed protocol (no TLS):
 Local mode replies to the logger, including time requests, without sending control commands.
 Optional raw logs are kept in /data/frames/ for further decoding.
 """
-import asyncio, datetime, json, os, struct, time, urllib.parse, urllib.request
+import asyncio, datetime, json, os, struct, time
 
 from zoneinfo import ZoneInfo
 
@@ -28,7 +28,6 @@ MQTT_HOST = os.environ.get("MQTT_HOST", "localhost")
 MQTT_PORT = int(os.environ.get("MQTT_PORT", "1883"))
 MQTT_USER = os.environ.get("MQTT_USER")
 MQTT_PASS = os.environ.get("MQTT_PASS")
-KUMA_URL = os.environ.get("KUMA_PUSH_URL", "")
 STALE = float(os.environ.get("STALE_AFTER", "900"))      # realtime frames come every ~5 min
 DATA = os.environ.get("DATA_DIR", "/data")
 KEEP_DAYS = int(os.environ.get("KEEP_DAYS", "14"))
@@ -166,6 +165,14 @@ def discovery(serial):
         "default_entity_id": "sensor.sunsynk_last_report", "state_topic": st,
         "value_template": "{{ value_json.inverter_time }}", "entity_category": "diagnostic", "icon": "mdi:clock-outline",
         "availability": [{"topic": f"{BASE}/status"}], "device": dev}))
+    for stream in ("realtime", "settings"):
+        key = f"{stream}_received_at"
+        out.append((f"{DISC}/sensor/sunsynk/{key}/config", {
+            "name": f"{stream.capitalize()} received at", "unique_id": f"sunsynk_{key}",
+            "default_entity_id": f"sensor.sunsynk_{key}", "state_topic": f"{BASE}/{stream}/state",
+            "device_class": "timestamp", "entity_category": "diagnostic",
+            "value_template": "{{ value_json.received_at | default(none) }}",
+            "availability": [{"topic": f"{BASE}/status"}], "device": dev}))
     sst = f"{BASE}/settings/state"
     savail = [{"topic": f"{BASE}/status"}, {"topic": f"{BASE}/settings/availability"}]
     out.append((f"{DISC}/sensor/sunsynk/timer/config", {
@@ -207,6 +214,10 @@ class Service:
     def on_connect(self, c, u, flags, rc, props=None):
         log("mqtt connected", rc)
         if not rc.is_failure:
+            # Old retained readings cannot establish freshness on a new connection.
+            self.t_rt = self.t_set = 0.0
+            for stream in ("realtime", "settings"):
+                c.publish(f"{BASE}/{stream}/availability", "offline", qos=1, retain=True)
             c.publish(f"{BASE}/status", "online", qos=1, retain=True)
             c.subscribe(f"{DISC}/status")
             self.disc_sent_for = None
@@ -230,6 +241,14 @@ class Service:
         with open(f"{DATA}/frames/{day}.log", "a") as fh:
             fh.write(f"{time.time():.3f} {port} {peer} {frame.hex()}\n")
 
+    def publish_report(self, stream, state, now):
+        state["received_at"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now))
+        result = self.cli.publish(f"{BASE}/{stream}/state", json.dumps(state), retain=True)
+        if result.rc != mqtt.MQTT_ERR_SUCCESS:
+            return 0.0
+        self.cli.publish(f"{BASE}/{stream}/availability", "online", qos=1, retain=True)
+        return now
+
     def handle_frame(self, port, peer, f):
         typ = f[3]
         # 0x02 (device info) repeats every second. The expected reply is unknown, so
@@ -246,15 +265,9 @@ class Service:
                 self.send_discovery()
         try:
             if typ == 0x09 and len(f) == 310:
-                self.cli.publish(f"{BASE}/realtime/state", json.dumps(decode_rt(f)), retain=True)
-                if time.time() - self.t_rt >= STALE:
-                    self.cli.publish(f"{BASE}/realtime/availability", "online", qos=1, retain=True)
-                self.t_rt = time.time()
+                self.t_rt = self.publish_report("realtime", decode_rt(f), now)
             elif typ == 0x0A and len(f) == 647:
-                self.cli.publish(f"{BASE}/settings/state", json.dumps(decode_settings(f)), retain=True)
-                if time.time() - self.t_set >= STALE:
-                    self.cli.publish(f"{BASE}/settings/availability", "online", qos=1, retain=True)
-                self.t_set = time.time()
+                self.t_set = self.publish_report("settings", decode_settings(f), now)
             elif typ not in (0x00, 0x09, 0x0A):
                 self.seen[typ] = self.seen.get(typ, 0) + 1
                 if now - self.last_note.get(typ, 0) >= 3600:
@@ -390,22 +403,11 @@ class Service:
             log(f"disconnect {peer} on :{port}")
 
     async def housekeeping(self):
-        last_kuma = 0.0
         while True:
             now = time.time()
             for name, t in (("realtime", self.t_rt), ("settings", self.t_set)):
                 self.cli.publish(f"{BASE}/{name}/availability",
                                  "online" if now - t < STALE else "offline", qos=1, retain=True)
-            if KUMA_URL and now - last_kuma >= 60:
-                last_kuma = now
-                ok = now - self.t_rt < STALE and self.cli.is_connected()
-                age = int(now - self.t_rt) if self.t_rt else None
-                msg = f"realtime age {age}s" if age is not None else "no realtime frame yet"
-                q = urllib.parse.urlencode({"status": "up" if ok else "down", "msg": msg, "ping": ""})
-                try:
-                    await asyncio.to_thread(lambda: urllib.request.urlopen(f"{KUMA_URL}?{q}", timeout=10).read())
-                except Exception as e:
-                    log("kuma push failed:", e)
             if KEEP_DAYS > 0:
                 cutoff = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=KEEP_DAYS)).strftime("%Y-%m-%d")
                 for fn in os.listdir(f"{DATA}/frames"):
