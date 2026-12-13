@@ -1,12 +1,18 @@
 """Exercise the logger-to-MQTT boundary without sockets or a broker."""
 import json
 import unittest
+from unittest.mock import patch
 
 from elinter_local import Service, decode_rt, discovery
 from test_measurements import make_report
 
 
 class MQTTTests(unittest.TestCase):
+    def test_disable_recording(self):
+        with patch("elinter_local.KEEP_DAYS", 0), patch("builtins.open") as file:
+            Service.raw_log(None, 51100, "demo", b"demo")
+            file.assert_not_called()
+
     def test_signs_and_summary(self):
         for power, grid in ((-1200, 1320), (400, -180), (0, 0)):
             with self.subTest(power=power, grid=grid):

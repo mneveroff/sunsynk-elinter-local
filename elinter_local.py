@@ -12,8 +12,8 @@ local DNS records. It speaks a plain-TCP framed protocol (no TLS):
                         offset = 205 + 2 * (reg - 250).
   type 0x00, 11 bytes:  heartbeat.
 
-We never send anything except acks: no commands, no writes to the inverter.
-Every frame is also logged raw to /data/frames/ for further decoding.
+Local mode replies to the logger, including time requests, without sending control commands.
+Optional raw logs are kept in /data/frames/ for further decoding.
 """
 import asyncio, datetime, json, os, struct, time, urllib.parse, urllib.request
 
@@ -201,7 +201,8 @@ class Service:
         self.cli.reconnect_delay_set(2, 60)
         self.cli.connect_async(MQTT_HOST, MQTT_PORT, keepalive=60)
         self.cli.loop_start()
-        os.makedirs(f"{DATA}/frames", exist_ok=True)
+        if KEEP_DAYS > 0:
+            os.makedirs(f"{DATA}/frames", exist_ok=True)
 
     def on_connect(self, c, u, flags, rc, props=None):
         log("mqtt connected", rc)
@@ -223,13 +224,15 @@ class Service:
         log("discovery published for", self.serial)
 
     def raw_log(self, port, peer, frame):
+        if KEEP_DAYS <= 0:
+            return
         day = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")
         with open(f"{DATA}/frames/{day}.log", "a") as fh:
             fh.write(f"{time.time():.3f} {port} {peer} {frame.hex()}\n")
 
     def handle_frame(self, port, peer, f):
         typ = f[3]
-        # 0x02 (device info) is resent every second because we don't know its proper reply;
+        # 0x02 (device info) repeats every second. The expected reply is unknown, so
         # keep one raw copy per type every 10 min instead of ~86k/day.
         now = time.time()
         if RELAY or typ in (0x09, 0x0A) or now - self.last_raw.get(typ, 0) >= 600:
@@ -403,10 +406,11 @@ class Service:
                     await asyncio.to_thread(lambda: urllib.request.urlopen(f"{KUMA_URL}?{q}", timeout=10).read())
                 except Exception as e:
                     log("kuma push failed:", e)
-            cutoff = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=KEEP_DAYS)).strftime("%Y-%m-%d")
-            for fn in os.listdir(f"{DATA}/frames"):
-                if fn.endswith(".log") and fn[:10] < cutoff:
-                    os.remove(f"{DATA}/frames/{fn}")
+            if KEEP_DAYS > 0:
+                cutoff = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=KEEP_DAYS)).strftime("%Y-%m-%d")
+                for fn in os.listdir(f"{DATA}/frames"):
+                    if fn.endswith(".log") and fn[:10] < cutoff:
+                        os.remove(f"{DATA}/frames/{fn}")
             await asyncio.sleep(30)
 
     async def run(self):

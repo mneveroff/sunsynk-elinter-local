@@ -61,6 +61,7 @@ This project is for when you want local data from the logger you already have, w
 2. The logger connects to TCP 51100 on that host. This service answers each frame the way the real cloud did in a recorded session: acks, the current time, and a fixed parameter list.
 3. Realtime frames (type 0x09, about every 5 minutes) and holding-register dumps (type 0x0a, about every 40 s) are decoded and published to MQTT.
 4. Real-time and settings frames are saved under `data/frames/` for `KEEP_DAYS` days. Other frame types are sampled in local mode.
+   Set `KEEP_DAYS=0` to disable recording and rotation, leaving existing files untouched.
    Keep these files private because they can contain serial numbers and network addresses.
 
 In normal operation it sends no control commands.
