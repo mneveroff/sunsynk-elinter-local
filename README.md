@@ -4,10 +4,31 @@ A local stand-in for the Sunsynk cloud that the **E-Linter** data logger reports
 It answers the logger the way the cloud does, decodes the inverter data the logger sends, and publishes it to Home Assistant over MQTT with discovery.
 The logger can then be cut off from the internet completely.
 
-Status: works on one installation (Sunsynk SYNK-5K-SG04LP1 with an E-Linter Ethernet logger, December 2026).
-Other inverters and logger firmwares may use different field offsets.
+**Tested with one Sunsynk SYNK-5K-SG04LP1, an E-Linter Ethernet logger and one active PV string.**
+The current decoder matched the previous implementation on [434 recorded reports](docs/decoder.md).
+
+[Check compatibility](#logger-and-inverter-compatibility) · [Set up the service](#setup) · [See MQTT messages and a Home Assistant timer example](examples/README.md)
 
 ![Home Assistant showing solar production, house demand, grid import and battery charging](docs/inverter.png)
+
+## Logger and inverter compatibility
+
+Check **both** the logger protocol and the inverter model.
+A connection to TCP 51100 is a clue.
+It cannot confirm the report format or the meaning of the values.
+
+| Manufacturer and combination | Evidence | What remains to check |
+| --- | --- | --- |
+| Sunsynk SYNK-5K-SG04LP1 + E-Linter Ethernet | **Confirmed on one installation** | Real-time and settings reports observed. See [decoder limits](docs/decoder.md) for untested conditions such as a second active PV string. |
+| Sunsynk SYNK-3.6K-SG04LP1 + E-Linter | **Plausible, untested** | The [ECCO datasheet](https://www.sunsynk.org/uploads/1779869600190-Sunsynk_Ecco_SG04LP1_Datasheet_v12_English.pdf) groups it with the tested 5 kW model. Verify the frame layout and readings. |
+| Sunsynk single-phase inverter + E-Linter Wi-Fi logger | **Plausible, untested** | [Sunsynk’s Wi-Fi guidance](https://support.sunsynk.com/support/solutions/articles/103000400844-set-fail-error) lists the same two endpoints. Check that the logger sends the same reports. |
+| Sol-Ark 8K with the older E-Linter Wi-Fi interface | **Unverified lead** | The [8K manual, p. 23](https://www.stellavolta.com/content/Sol-Ark%208K%20Owners%20Manual%20-%20Stellavolta.pdf#page=23) shows E-Linter branding. Neither the packet format nor the inverter registers have been verified here. |
+| Deye or Sunsynk with a Solarman V5 logger | **Outside scope** | This service does not speak Solarman V5. Check the logger itself, including on [Deye systems sold with Solarman monitoring](https://www.deyeinverter.com/product/accessory-monitoring-1/stick-logger.html). |
+
+The tested device-info message contained version strings `1.5.1.6` and `3.3.8.9`.
+The reader expects a 310-byte real-time report starting with `a5 0e 01 09 02` and decodes settings separately from a 647-byte type `0x0a` report.
+Matching lengths alone cannot establish compatibility, particularly on split-phase or three-phase models.
+Compare charge, power direction and at least one energy counter with the inverter display before using a new pairing in Home Assistant’s Energy dashboard.
 
 ## Home Assistant dashboard
 
@@ -28,9 +49,8 @@ The separate charging and discharging tiles use positive values for each directi
 
 ## Why
 
-Newer Sunsynk installs ship with an E-Linter logger instead of the older Solarman-based dongles.
-It has no local API (only a web config page on port 80) and sends everything to the cloud over a custom TCP protocol on port 51100.
-Projects that handle the older Solarman dongles locally don't apply to it.
+The tested logger sends reports over a custom TCP connection.
+Its local web page configures the logger but does not expose those readings.
 
 If you can wire into the inverter's RS485 Modbus port, a Modbus gateway plus [kellerza/sunsynk](https://github.com/kellerza/sunsynk) is the better route: faster polling, more registers, and settings control.
 This project is for when you want local data from the logger you already have, without opening the inverter.
@@ -40,21 +60,68 @@ This project is for when you want local data from the logger you already have, w
 1. Your router's DNS answers the logger's lookups of `ukiot.sunsynk.net` (data) and `iot.e-linter.com` (heartbeat) with the IP of the host running this container.
 2. The logger connects to TCP 51100 on that host. This service answers each frame the way the real cloud did in a recorded session: acks, the current time, and a fixed parameter list.
 3. Realtime frames (type 0x09, about every 5 minutes) and holding-register dumps (type 0x0a, about every 40 s) are decoded and published to MQTT.
-4. Every raw frame is also written to `data/frames/` (kept `KEEP_DAYS`) so more fields can be decoded later.
+4. Real-time and settings frames are saved under `data/frames/` for `KEEP_DAYS` days. Other frame types are sampled in local mode.
+   Keep these files private because they can contain serial numbers and network addresses.
 
 In normal operation it sends no control commands.
 It does answer the logger's time requests, so it sets the inverter's clock from `TIME_ZONE`, just as the cloud would.
 
 ## Setup
 
-1. Give the logger a fixed IP and, ideally, block its internet access (it doesn't need any once this runs).
-2. Add DNS overrides on your router: `ukiot.sunsynk.net` and `iot.e-linter.com` → the Docker host.
-   If your logger talks to a different regional host, check your router's DNS log for what it looks up.
-3. If the logger and the host are on different VLANs, allow logger → host TCP 51100.
-4. Create an MQTT user for it in Home Assistant (Mosquitto add-on users or an HA user).
-5. `cp .env.example .env`, fill it in, `chmod 600 .env`, then `docker compose up -d --build`.
-6. Within a few minutes a device **"Sunsynk inverter"** appears under Settings → Devices & services → MQTT.
-   Power-cycle the logger after the DNS change so it looks the hosts up again.
+### 1. Prepare the Docker host
+
+Use a Linux host with a stable LAN address and a broker connected to Home Assistant.
+Create an MQTT user for the logger service.
+From the repository root, run `cp -n .env.example .env` and `chmod 600 .env`.
+Edit the example values to match your broker and local time zone.
+
+```dotenv
+MQTT_HOST=broker.example.org
+MQTT_PORT=1883
+MQTT_USER=elinter
+MQTT_PASS=replace-me
+TIME_ZONE=Europe/London
+LISTEN_PORTS=51100
+KEEP_DAYS=14
+STALE_AFTER=900
+```
+
+This example listens only on the observed port.
+The default also listens on 6666.
+Leave `RELAY` unset for local operation.
+`INVERTER_MODEL` only changes the display label.
+The current MQTT topics, discovery IDs and client ID assume one inverter per broker.
+
+For a fresh installation with standard Linux Docker, create the bind mount for the container’s UID 65534 before starting Compose.
+If you already have a data directory or use user namespace remapping, check its ownership instead.
+
+```sh
+sudo install -d -m 0700 -o 65534 -g 65534 ./data
+docker compose up -d --build
+docker compose logs --tail=30 elinter_local
+```
+
+Look for `listening on` and an MQTT connection.
+A permission error creating `/data/frames` means the container cannot write to the host’s `./data` directory.
+
+### 2. Route only the logger to the service
+
+Check which hostnames your logger uses before changing DNS.
+For the tested UK logger, replace the example address `192.0.2.20` in both records with the Docker host’s LAN address.
+
+| Name | Local A record |
+| --- | --- |
+| `ukiot.sunsynk.net` | `192.0.2.20` |
+| `iot.e-linter.com` | `192.0.2.20` |
+
+Scope the overrides to the logger where possible.
+Allow the logger to reach the Docker host on TCP 51100 across any VLANs.
+The service binds to all host interfaces and uses unencrypted TCP, so keep the listener on a trusted network.
+Once the logger reconnects and resolves the local addresses, [check both MQTT feeds](examples/README.md).
+Block the logger’s internet access if you want local-only operation and verify that new readings continue to arrive.
+
+To return to cloud monitoring, restore the previous DNS and network rules, then let the logger reconnect.
+Stopping the container alone leaves the logger pointing at the local host.
 
 ## Entities
 
@@ -93,6 +160,13 @@ reply: a5 | dev | a1 | type | flag | seq | len | payload
 
 `RELAY=1` is a research mode: it forwards the logger's sessions to the real cloud servers and logs both directions raw.
 The capture behind the table above was made this way.
+
+## Reporting another model
+
+Please open an issue with the inverter model, phase configuration, logger make and model, Ethernet or Wi-Fi, and firmware versions if known.
+Include which of the real-time and settings topics updated and which readings you compared with the display.
+If only one feed works, say which one.
+Omit serials, registration keys, QR codes, raw frames, full logs and personal network details.
 
 ## Decoder and provenance
 
