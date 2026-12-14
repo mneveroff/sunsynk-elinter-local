@@ -15,7 +15,7 @@ local DNS records. It speaks a plain-TCP framed protocol (no TLS):
 Local mode replies to the logger, including time requests, without sending control commands.
 Optional raw logs are kept in /data/frames/ for further decoding.
 """
-import asyncio, datetime, json, os, struct, time
+import asyncio, datetime, json, os, signal, struct, time
 
 from zoneinfo import ZoneInfo
 
@@ -420,7 +420,19 @@ class Service:
         for p in PORTS:
             servers.append(await asyncio.start_server(lambda r, w, p=p: self.conn(r, w, p), "0.0.0.0", p))
             log("listening on", p)
-        await self.housekeeping()
+        task = asyncio.current_task()
+        asyncio.get_running_loop().add_signal_handler(signal.SIGTERM, task.cancel)
+        try:
+            await self.housekeeping()
+        except asyncio.CancelledError:
+            for server in servers:
+                server.close()
+            if self.cli.is_connected():
+                info = self.cli.publish(f"{BASE}/status", "offline", qos=1, retain=True)
+                if info.rc == mqtt.MQTT_ERR_SUCCESS:
+                    info.wait_for_publish(timeout=2)
+                    if info.is_published():
+                        self.cli.disconnect()
 
 
 if __name__ == "__main__":
