@@ -1,33 +1,50 @@
-# Local Sunsynk monitoring for Home Assistant with E-Linter
+# Sunsynk in Home Assistant without Modbus using E-Linter
 
-See solar production, household demand, grid use and battery charging through your existing Sunsynk E-Linter Ethernet logger.
+Use your existing E-Linter Ethernet logger to see solar production, household demand, grid use and battery charging in Home Assistant. No Modbus adapter or extra inverter wiring is needed.
+
+[Install in Home Assistant](#installation) · [Compatibility](#logger-and-inverter-compatibility) · [Dashboard YAML](examples/dashboard.yaml) · [Standalone Docker](#standalone-docker)
 
 ![E-Linter readings alone, with solar and house power, grid import and export, battery readings and daily charts](docs/inverter.png)
 
 **Tested on one Sunsynk SYNK-5K-SG04LP1 with an E-Linter Ethernet logger in the UK.**
 Power readings arrived about every five minutes.
 
-E-Linter Local is an unofficial receiver that publishes readings to MQTT with Home Assistant discovery.
-Local DNS directs the logger's reports to the receiver, so you can monitor the inverter without polling the cloud or adding a Modbus adapter.
-Redirecting the logger interrupts updates to Sunsynk Connect.
+E-Linter Local is an unofficial app. It receives logger reports on your own network and publishes them through MQTT discovery.
+You need control of local DNS. Redirecting the logger interrupts updates to Sunsynk Connect.
 
-[Check compatibility](#logger-and-inverter-compatibility) · [Home Assistant app](https://github.com/mneveroff/home-assistant-apps/tree/main/elinter) · [Docker setup](#setup) · [Dashboard YAML](examples/dashboard.yaml) · [Installation screenshots](docs/install/README.md)
+## Installation
 
-## Add individual battery packs
+Use **Home Assistant OS** with a running MQTT broker and the [MQTT integration](https://www.home-assistant.io/integrations/mqtt/).
+If you need a broker, install **Mosquitto broker** from **Settings → Apps → Install app**, start it and confirm MQTT under **Settings → Devices & services**.
 
-![Unified dashboard combining E-Linter power flow with charge, temperature and cell spread for each of four packs](docs/unified.png)
+[![Add the app repository to Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fmneveroff%2Fhome-assistant-apps)
 
-[Unified dashboard YAML](examples/unified.yaml) · [All four demo views](https://github.com/mneveroff/home-assistant-apps/tree/main/examples/demo)
+1. Click the button and confirm **Add**. To add it manually, open **Settings → Apps → Install app → ⋮ → Repositories**, paste `https://github.com/mneveroff/home-assistant-apps` and select **Add**.
+2. Open **Settings → Apps → Install app**, search for **E-Linter Local for Sunsynk** and select **Install**. Leave the MQTT host blank if you use the Mosquitto app.
+3. In **Configuration**, set the inverter’s time zone. The app answers the logger’s clock requests. Save, start the app and check **Log** for MQTT and a listener on TCP 51100.
+4. [Point the logger at Home Assistant using local DNS](#route-the-logger). This interrupts updates to Sunsynk Connect. Keep the previous records for rollback.
+5. Allow about five minutes for power readings. Check **Log** for both measurements and settings, then open **Settings → Devices & services → MQTT** to find the inverter.
 
-E-Linter supplies the solar, house and grid readings.
-Choose one Seplos reader for the battery stack and individual packs.
+[Configuration guide](https://github.com/mneveroff/home-assistant-apps/blob/main/elinter/DOCS.md) · [Installation screenshots](docs/install/README.md) · [Dashboard YAML](examples/dashboard.yaml)
 
-- **[Seplos USB](https://github.com/mneveroff/seplos-v3-rs485)** listens to the existing RS485 link between packs through one USB cable.
-  This is the battery source shown above.
-- **[Seplos Bluetooth](https://github.com/mneveroff/seplos-v3-ble)** reads the stack wirelessly.
-  Use its Home Assistant app in primary mode for the same battery entity IDs.
+## Route the logger
 
-Only one reader should publish the primary battery entities at a time.
+Check which hostnames your logger uses before changing DNS.
+For the tested UK logger, replace the example address `192.0.2.20` in both records with the LAN address of your Home Assistant OS or Docker host.
+
+| Name | Local A record |
+| --- | --- |
+| `ukiot.sunsynk.net` | `192.0.2.20` |
+| `iot.e-linter.com` | `192.0.2.20` |
+
+Scope the overrides to the logger where possible.
+Allow the logger to reach that host on TCP 51100 across any VLANs.
+The service binds to all host interfaces and uses unencrypted TCP, so keep the listener on a trusted network.
+Once the logger reconnects and resolves the local addresses, [check both MQTT feeds](examples/README.md).
+Block the logger’s internet access if you want local-only operation and verify that new readings continue to arrive.
+
+To return to cloud monitoring, restore the previous DNS and network rules, then let the logger reconnect.
+Stopping the app or container alone leaves the logger pointing at the local host.
 
 ## Logger and inverter compatibility
 
@@ -47,6 +64,22 @@ Use one inverter per MQTT broker.
 
 If you're testing another pairing, compare the charge level, power direction and an energy counter against the inverter display.
 [Report your results](#reporting-another-model) even if only one feed works.
+
+## Add individual battery packs
+
+![Unified dashboard combining E-Linter power flow with charge, temperature and cell spread for each of four packs](docs/unified.png)
+
+[Unified dashboard YAML](examples/unified.yaml) · [All four demo views](https://github.com/mneveroff/home-assistant-apps/tree/main/examples/demo)
+
+E-Linter supplies the solar, house and grid readings.
+Choose one Seplos reader for the battery stack and individual packs.
+
+- **[Seplos USB](https://github.com/mneveroff/seplos-v3-rs485)** listens to the existing RS485 link between packs through one USB cable.
+  This is the battery source shown above.
+- **[Seplos Bluetooth](https://github.com/mneveroff/seplos-v3-ble)** reads the stack wirelessly.
+  Use its Home Assistant app in primary mode for the same battery entity IDs.
+
+Only one reader should publish the primary battery entities at a time.
 
 ## Home Assistant dashboard
 
@@ -68,7 +101,7 @@ The separate charging and discharging tiles use positive values for each directi
 ## Which connection should I use?
 
 - **Keep Sunsynk Connect** with the [built-in Home Assistant integration](https://www.home-assistant.io/integrations/sunsynk/), which reads from the cloud.
-- **Use the existing Ethernet logger locally** with E-Linter Local if you can [set local DNS records](#2-route-only-the-logger-to-the-service). Check the hostnames in your region first.
+- **Use the existing Ethernet logger locally** with E-Linter Local if you can [set local DNS records](#route-the-logger). Check the hostnames in your region first.
 - **Read the inverter directly** with [KellerZA Sunsynk](https://github.com/kellerza/sunsynk) if you have an RS485 Modbus connection and want faster polling or settings control.
 
 ## How it works
@@ -83,9 +116,9 @@ The separate charging and discharging tiles use positive values for each directi
 In normal operation it sends no control commands.
 It does answer the logger's time requests, so it sets the inverter's clock from `TIME_ZONE`, just as the cloud would.
 
-## Setup
+## Standalone Docker
 
-### 1. Prepare the Docker host
+Skip this section if you installed the Home Assistant app.
 
 Use a Linux host with a stable LAN address and a broker connected to Home Assistant.
 Create an MQTT user for the logger service.
@@ -121,24 +154,7 @@ docker compose logs --tail=30 elinter_local
 Look for `listening on` and an MQTT connection.
 A permission error creating `/data/frames` means the container cannot write to the host’s `./data` directory.
 
-### 2. Route only the logger to the service
-
-Check which hostnames your logger uses before changing DNS.
-For the tested UK logger, replace the example address `192.0.2.20` in both records with the Docker host’s LAN address.
-
-| Name | Local A record |
-| --- | --- |
-| `ukiot.sunsynk.net` | `192.0.2.20` |
-| `iot.e-linter.com` | `192.0.2.20` |
-
-Scope the overrides to the logger where possible.
-Allow the logger to reach the Docker host on TCP 51100 across any VLANs.
-The service binds to all host interfaces and uses unencrypted TCP, so keep the listener on a trusted network.
-Once the logger reconnects and resolves the local addresses, [check both MQTT feeds](examples/README.md).
-Block the logger’s internet access if you want local-only operation and verify that new readings continue to arrive.
-
-To return to cloud monitoring, restore the previous DNS and network rules, then let the logger reconnect.
-Stopping the container alone leaves the logger pointing at the local host.
+Next, [route the logger](#route-the-logger) to the Docker host.
 
 ## Entities
 

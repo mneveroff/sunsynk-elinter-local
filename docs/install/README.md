@@ -1,6 +1,6 @@
 # Home Assistant installation
 
-Use the [local app installation guide](https://github.com/mneveroff/home-assistant-apps/tree/main/docs/installation) for the MQTT app.
+Start with [Install in Home Assistant](../../README.md#installation). The screenshots use a local test build. Look for **Home Assistant Apps** in the store after adding the repository.
 These screenshots show version 0.1.2 with example identifiers.
 The standalone program has a different setup.
 
