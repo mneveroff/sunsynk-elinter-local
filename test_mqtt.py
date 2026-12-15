@@ -66,3 +66,20 @@ class MQTTTests(unittest.TestCase):
         buf.extend(packet[140:] + packet)
         self.assertEqual(Service.split(buf), [packet, packet])
         self.assertEqual(buf, b"")
+
+class ProgressTests(unittest.TestCase):
+    @patch("elinter_local.log")
+    def test_wait_then_ready_once(self, log):
+        service = Service.__new__(Service)
+        service.cli = Mock()
+        service.cli.publish.return_value.rc = 0
+        service.serial = None
+        service.on_connect(service.cli, None, {}, Mock(is_failure=False))
+        self.assertIn("Waiting", log.call_args.args[0])
+        service.t_set = service.publish_report("settings", {}, 1000)
+        self.assertIn("Waiting for measurements", log.call_args.args[0])
+        service.t_rt = service.publish_report("realtime", {}, 1001)
+        self.assertIn("ready", log.call_args.args[0])
+        log.reset_mock()
+        service.publish_report("realtime", {}, 1002)
+        log.assert_not_called()

@@ -219,6 +219,7 @@ class Service:
             for stream in ("realtime", "settings"):
                 c.publish(f"{BASE}/{stream}/availability", "offline", qos=1, retain=True)
             c.publish(f"{BASE}/status", "online", qos=1, retain=True)
+            log("Waiting for the first logger reports. Settings and measurements arrive separately.")
             c.subscribe(f"{DISC}/status")
             self.disc_sent_for = None
             if self.serial:
@@ -232,7 +233,7 @@ class Service:
         for t, p in discovery(self.serial):
             self.cli.publish(t, json.dumps(p), qos=1, retain=True)
         self.disc_sent_for = self.serial
-        log("discovery published for", self.serial)
+        log("Home Assistant discovery published")
 
     def raw_log(self, port, peer, frame):
         if KEEP_DAYS <= 0:
@@ -247,6 +248,15 @@ class Service:
         if result.rc != mqtt.MQTT_ERR_SUCCESS:
             return 0.0
         self.cli.publish(f"{BASE}/{stream}/availability", "online", qos=1, retain=True)
+        previous = self.t_rt if stream == "realtime" else self.t_set
+        other = self.t_set if stream == "realtime" else self.t_rt
+        if not previous or now - previous >= STALE:
+            if other and now - other < STALE:
+                log("Logger ready. Settings and measurements are both current.")
+            elif stream == "realtime":
+                log("Measurements received. Waiting for logger settings.")
+            else:
+                log("Settings received. Waiting for measurements (normally about five minutes).")
         return now
 
     def handle_frame(self, port, peer, f):
@@ -271,10 +281,10 @@ class Service:
             elif typ not in (0x00, 0x09, 0x0A):
                 self.seen[typ] = self.seen.get(typ, 0) + 1
                 if now - self.last_note.get(typ, 0) >= 3600:
-                    log(f"frame type {typ:#04x} len {len(f)} on :{port} (x{self.seen[typ]} so far): {f[:48].hex()}")
+                    log(f"frame type {typ:#04x} len {len(f)} on :{port} (x{self.seen[typ]} so far)")
                     self.last_note[typ] = now
             elif typ in (0x09, 0x0A):
-                log(f"unexpected length {len(f)} for type {typ:#04x}: {f[:48].hex()}")
+                log(f"unexpected length {len(f)} for type {typ:#04x}")
         except Exception as e:
             log("decode error", repr(e))
 
@@ -361,7 +371,7 @@ class Service:
 
     async def conn(self, reader, writer, port):
         peer = writer.get_extra_info("peername")[0]
-        log(f"connect from {peer} on :{port}")
+        log(f"logger connected on :{port}")
         if RELAY:
             try:
                 await self.relay(reader, writer, port, peer)
@@ -381,7 +391,7 @@ class Service:
                     if buf[0] != 0xA5:
                         i = buf.find(b"\xa5")
                         junk = bytes(buf[: i if i > 0 else len(buf)])
-                        log(f"non-frame bytes from {peer} on :{port}: {junk[:64].hex()}")
+                        log(f"non-frame bytes on :{port} ({len(junk)} bytes)")
                         self.raw_log(port, peer, b"JUNK" + junk)
                         del buf[: i if i > 0 else len(buf)]
                         continue
@@ -400,7 +410,7 @@ class Service:
             log(f"connection {peer}:{port} ended: {e!r}")
         finally:
             writer.close()
-            log(f"disconnect {peer} on :{port}")
+            log(f"logger disconnected on :{port}")
 
     async def housekeeping(self):
         while True:
