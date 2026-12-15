@@ -17,6 +17,12 @@ Choose one method.
   Copy the entire [elinter_direct](../../custom_components/elinter_direct) folder into the Home Assistant configuration directory under `custom_components`.
   Check for `custom_components/elinter_direct/manifest.json`.
 
+In Marketplace, check the integration name and version before you confirm.
+
+![E-Linter Direct in Marketplace with the Install button](listing.png)
+
+![Marketplace asks for confirmation before installing community code](confirmation.png)
+
 Restart Home Assistant Core after installation.
 
 ## Connect the logger
