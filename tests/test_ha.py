@@ -78,6 +78,7 @@ class Setup(unittest.IsolatedAsyncioTestCase):
                         self.assertTrue(diagnostic["last_poll_ok"])
                         self.assertEqual(diagnostic["successful_polls"], 1)
                         self.assertEqual(diagnostic["failed_polls"], 0)
+                        self.assertEqual(diagnostic["busy_responses"], 0)
                         self.assertNotIn(opts["host"], repr(diagnostic))
                         self.assertNotIn("unique_id", diagnostic)
                         self.assertEqual(len(sensors), 64 if model == SUNSYNK else 33)

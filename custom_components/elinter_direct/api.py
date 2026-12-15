@@ -28,6 +28,10 @@ class InvalidEnvelope(ProtocolError):
     """No usable HTTP payload from the logger."""
 
 
+class LoggerBusy(InvalidEnvelope):
+    """The logger answered but could not serve a register request yet."""
+
+
 class WrongInverter(Exception):
     """The configured address now points to a different inverter."""
 
@@ -49,6 +53,8 @@ async def response_frame(response: aiohttp.ClientResponse) -> bytes:
     try:
         obj = json.loads(raw)
         if isinstance(obj, dict) and isinstance(obj.get("data"), str):
+            if "busy" in obj["data"].casefold():
+                raise LoggerBusy("Logger busy")
             return bytes.fromhex(obj["data"])
     except (ValueError, RecursionError):
         pass
@@ -78,6 +84,7 @@ class ElinterClient:
         self.timeout = aiohttp.ClientTimeout(total=timeout)
         self.unsupported = set()
         self.retries = 0
+        self.busy_responses = 0
         self.url = f"http://{self.host}:{port}/fdbg.cgi"
         self._lock = asyncio.Lock()
 
@@ -98,6 +105,9 @@ class ElinterClient:
                 return decode_response(
                     await response_frame(response), self.address, count
                 )
+        except LoggerBusy:
+            self.busy_responses += 1
+            raise
         except (aiohttp.ClientError, TimeoutError) as error:
             raise CannotConnect(
                 f"{type(error).__name__} reading register {start}"
@@ -107,11 +117,13 @@ class ElinterClient:
 
     async def _read_block(self, start: int, count: int) -> list[int]:
         """Give a busy logger time to respond within the shared poll deadline."""
-        for pause in (1, 3):
+        for pause, busy_pause in ((1, 5), (3, 10)):
             try:
                 return await self._read(start, count)
-            except (CannotConnect, InvalidEnvelope):
-                await asyncio.sleep(pause)
+            except (CannotConnect, InvalidEnvelope) as err:
+                await asyncio.sleep(
+                    busy_pause if isinstance(err, LoggerBusy) else pause
+                )
                 self.retries += 1
         return await self._read(start, count)
 

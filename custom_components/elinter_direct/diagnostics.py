@@ -11,6 +11,7 @@ async def async_get_config_entry_diagnostics(hass, entry):
         "successful_polls": coordinator.successful_polls,
         "failed_polls": coordinator.failed_polls,
         "retries": coordinator.client.retries,
+        "busy_responses": coordinator.client.busy_responses,
         "unsupported_blocks": sorted(coordinator.client.unsupported),
         "missing_fields": sorted(
             k for k, v in (coordinator.data or {}).items() if v is None

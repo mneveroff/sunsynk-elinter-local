@@ -365,3 +365,29 @@ class Connection(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([call.args[0] for call in pause.await_args_list], [1, 1, 3])
         self.assertEqual(values["grid_charge_current"], 0)
         self.assertIn("last_report", values)
+
+    async def test_busy_logger_gets_time_to_finish(self):
+        from unittest.mock import MagicMock, patch
+
+        session = MagicMock()
+        response = session.post.return_value.__aenter__.return_value
+        response.status = 200
+        elapsed = 0
+
+        async def wait(seconds):
+            nonlocal elapsed
+            elapsed += seconds
+
+        async def body(limit):
+            if elapsed < 10:
+                yield b'{"data":"Device is BUSY"}'
+            else:
+                yield b'{"data":"01 03 02 00 01 79 84"}'
+
+        response.content.iter_chunked = MagicMock(side_effect=body)
+        client = ElinterClient(session, "192.0.2.1", delay=0)
+        with patch("custom_components.elinter_direct.api.asyncio.sleep", wait):
+            self.assertEqual(await client._read_block(184, 1), [1])
+        self.assertEqual(elapsed, 15)
+        self.assertEqual(session.post.call_count, 3)
+        self.assertEqual(client.busy_responses, 2)
