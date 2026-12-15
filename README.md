@@ -1,5 +1,7 @@
 # elinter-local
 
+[Home Assistant installation screenshots](docs/install/README.md)
+
 A local stand-in for the Sunsynk cloud that the **E-Linter** data logger reports to.
 It answers the logger the way the cloud does, decodes the inverter data the logger sends, and publishes it to Home Assistant over MQTT with discovery.
 The logger can then be cut off from the internet completely.
