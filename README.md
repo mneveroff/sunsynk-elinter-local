@@ -14,6 +14,8 @@ You need control of local DNS. Redirecting the logger interrupts updates to Suns
 
 ## Installation
 
+[Step-by-step installation with screenshots](docs/install/README.md)
+
 Use **Home Assistant OS** with a running MQTT broker and the [MQTT integration](https://www.home-assistant.io/integrations/mqtt/).
 If you need a broker, install **Mosquitto broker** from **Settings → Apps → Install app**, start it and confirm MQTT under **Settings → Devices & services**.
 
@@ -25,7 +27,7 @@ If you need a broker, install **Mosquitto broker** from **Settings → Apps → 
 4. [Point the logger at Home Assistant using local DNS](#route-the-logger). This interrupts updates to Sunsynk Connect. Keep the previous records for rollback.
 5. Allow about five minutes for power readings. Check **Log** for both measurements and settings, then open **Settings → Devices & services → MQTT** to find the inverter.
 
-[Configuration guide](https://github.com/mneveroff/home-assistant-apps/blob/main/elinter/DOCS.md) · [Installation screenshots](docs/install/README.md) · [Dashboard YAML](examples/dashboard.yaml)
+[Configuration guide](https://github.com/mneveroff/home-assistant-apps/blob/main/elinter/DOCS.md) · [Dashboard YAML](examples/dashboard.yaml)
 
 ## Route the logger
 
