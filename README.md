@@ -1,13 +1,17 @@
-# E-Linter Local
+# Local Sunsynk monitoring for Home Assistant with E-Linter
 
-See solar production, household demand, grid flow and battery charging in Home Assistant using the inverter's E-Linter logger.
+See solar production, household demand, grid use and battery charging through your existing Sunsynk E-Linter Ethernet logger.
 
 ![E-Linter readings alone, with solar and house power, grid import and export, battery readings and daily charts](docs/inverter.png)
 
-[Inverter dashboard YAML](examples/dashboard.yaml) · [Installation screenshots](docs/install/README.md)
+**Tested on one Sunsynk SYNK-5K-SG04LP1 with an E-Linter Ethernet logger in the UK.**
+Power readings arrived about every five minutes.
 
-The logger sends its reports to this local service, which publishes sensors through MQTT discovery.
-The inverter dashboard needs no separate battery reader or Modbus adapter.
+E-Linter Local is an unofficial receiver that publishes readings to MQTT with Home Assistant discovery.
+Local DNS directs the logger's reports to the receiver, so you can monitor the inverter without polling the cloud or adding a Modbus adapter.
+Redirecting the logger interrupts updates to Sunsynk Connect.
+
+[Check compatibility](#logger-and-inverter-compatibility) · [Home Assistant app](https://github.com/mneveroff/home-assistant-apps/tree/main/elinter) · [Docker setup](#setup) · [Dashboard YAML](examples/dashboard.yaml) · [Installation screenshots](docs/install/README.md)
 
 ## Add individual battery packs
 
@@ -18,38 +22,31 @@ The inverter dashboard needs no separate battery reader or Modbus adapter.
 E-Linter supplies the solar, house and grid readings.
 Choose one Seplos reader for the battery stack and individual packs.
 
-- **[Seplos USB](https://github.com/mneveroff/seplos-v3-passive-mqtt)** listens to the existing RS485 link between packs through one USB cable.
+- **[Seplos USB](https://github.com/mneveroff/seplos-v3-rs485)** listens to the existing RS485 link between packs through one USB cable.
   This is the battery source shown above.
 - **[Seplos Bluetooth](https://github.com/mneveroff/seplos-v3-ble)** reads the stack wirelessly.
   Use its Home Assistant app in primary mode for the same battery entity IDs.
 
 Only one reader should publish the primary battery entities at a time.
 
-## Logger setup
-
-**Tested with one Sunsynk SYNK-5K-SG04LP1, an E-Linter Ethernet logger and one active PV string.**
-The current decoder matched the previous implementation on [434 recorded reports](docs/decoder.md).
-
-[Check compatibility](#logger-and-inverter-compatibility) · [Set up the service](#setup) · [See MQTT messages and a Home Assistant timer example](examples/README.md)
-
 ## Logger and inverter compatibility
 
-Check **both** the logger protocol and the inverter model.
-A connection to TCP 51100 is a clue.
-It cannot confirm the report format or the meaning of the values.
+Check the **logger** as well as the inverter model.
+The logger determines how reports arrive and the inverter determines what the numbers mean.
 
-| Manufacturer and combination | Evidence | What remains to check |
+| Inverter and logger | Status | Evidence |
 | --- | --- | --- |
-| Sunsynk SYNK-5K-SG04LP1 + E-Linter Ethernet | **Confirmed on one installation** | Real-time and settings reports observed. See [decoder limits](docs/decoder.md) for untested conditions such as a second active PV string. |
-| Sunsynk SYNK-3.6K-SG04LP1 + E-Linter | **Plausible, untested** | The [ECCO datasheet](https://www.sunsynk.org/uploads/1779869600190-Sunsynk_Ecco_SG04LP1_Datasheet_v12_English.pdf) groups it with the tested 5 kW model. Verify the frame layout and readings. |
-| Sunsynk single-phase inverter + E-Linter Wi-Fi logger | **Plausible, untested** | [Sunsynk’s Wi-Fi guidance](https://support.sunsynk.com/support/solutions/articles/103000400844-set-fail-error) lists the same two endpoints. Check that the logger sends the same reports. |
-| Sol-Ark 8K with the older E-Linter Wi-Fi interface | **Unverified lead** | The [8K manual, p. 23](https://www.stellavolta.com/content/Sol-Ark%208K%20Owners%20Manual%20-%20Stellavolta.pdf#page=23) shows E-Linter branding. Neither the packet format nor the inverter registers have been verified here. |
-| Deye or Sunsynk with a Solarman V5 logger | **Outside scope** | This service does not speak Solarman V5. Check the logger itself, including on [Deye systems sold with Solarman monitoring](https://www.deyeinverter.com/product/accessory-monitoring-1/stick-logger.html). |
+| Sunsynk SYNK-5K-SG04LP1 · E-Linter Ethernet | **Verified** | Measurements and settings arrived from one installation with one active PV string. See [decoder checks and limits](docs/decoder.md). |
+| Sunsynk SYNK-3.6K-SG04LP1 · E-Linter Ethernet | **Untested candidate** | The [ECCO datasheet](https://www.sunsynk.org/uploads/1779869600190-Sunsynk_Ecco_SG04LP1_Datasheet_v12_English.pdf) covers both models. The register layout still needs checking. |
+| Sunsynk ECCO · E-Linter Wi-Fi | **Untested candidate** | [Sunsynk's Wi-Fi guide](https://support.sunsynk.com/support/solutions/articles/103000400844-set-fail-error) lists the same two destinations on TCP 51100. The reports may differ. |
+| Any inverter with a Solarman V5 logger | **Unsupported** | The receiver does not implement Solarman V5. |
 
-The tested device-info message contained version strings `1.5.1.6` and `3.3.8.9`.
-The reader expects a 310-byte real-time report starting with `a5 0e 01 09 02` and decodes settings separately from a 647-byte type `0x0a` report.
-Matching lengths alone cannot establish compatibility, particularly on split-phase or three-phase models.
-Compare charge, power direction and at least one energy counter with the inverter display before using a new pairing in Home Assistant’s Energy dashboard.
+There is no verified pairing here for Deye, Sol-Ark, split-phase or three-phase inverters.
+A matching port or logger brand alone cannot establish compatibility.
+Use one inverter per MQTT broker.
+
+If you're testing another pairing, compare the charge level, power direction and an energy counter against the inverter display.
+[Report your results](#reporting-another-model) even if only one feed works.
 
 ## Home Assistant dashboard
 
@@ -68,13 +65,11 @@ The separate charging and discharging tiles use positive values for each directi
 
 </details>
 
-## Why
+## Which connection should I use?
 
-The tested logger sends reports over a custom TCP connection.
-Its local web page configures the logger but does not expose those readings.
-
-If you can wire into the inverter's RS485 Modbus port, a Modbus gateway plus [kellerza/sunsynk](https://github.com/kellerza/sunsynk) is the better route: faster polling, more registers, and settings control.
-This project is for when you want local data from the logger you already have, without opening the inverter.
+- **Keep Sunsynk Connect** with the [built-in Home Assistant integration](https://www.home-assistant.io/integrations/sunsynk/), which reads from the cloud.
+- **Use the existing Ethernet logger locally** with E-Linter Local if you can [set local DNS records](#2-route-only-the-logger-to-the-service). Check the hostnames in your region first.
+- **Read the inverter directly** with [KellerZA Sunsynk](https://github.com/kellerza/sunsynk) if you have an RS485 Modbus connection and want faster polling or settings control.
 
 ## How it works
 
@@ -161,6 +156,11 @@ The PV and energy totals plug straight into the Energy dashboard.
 The disabled-by-default load voltage and current IDs show inverter AC readings on this model.
 
 ## Protocol notes
+
+The tested device reported version strings `1.5.1.6` and `3.3.8.9`.
+The decoder handles 310-byte measurement reports (type `0x09`) and 647-byte settings reports (type `0x0a`).
+The fixed reply to type `0x0b` comes from one observed session and may differ on other firmware.
+The [decoder comparison](docs/decoder.md) covers 434 reports from the same installation.
 
 Plain TCP, no TLS:
 
