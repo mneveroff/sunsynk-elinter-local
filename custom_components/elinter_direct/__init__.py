@@ -7,21 +7,31 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .api import CannotConnect, ElinterClient, WrongInverter
 from .const import DEFAULT_INTERVAL, DOMAIN
+from .profiles import PROFILES
 from .protocol import ProtocolError
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
-PLATFORMS = [Platform.SENSOR]
+PLATFORMS = [Platform.SENSOR, Platform.BINARY_SENSOR]
 
 
 class InverterCoordinator(DataUpdateCoordinator):
     """Publish all sensors together after a successful read."""
 
     def __init__(self, hass, entry):
+        profile = PROFILES[entry.data["model"]]
+        self.device = DeviceInfo(
+            identifiers={(DOMAIN, entry.unique_id)},
+            manufacturer=profile.manufacturer,
+            model=profile.model,
+            name=entry.title,
+        )
         self.client = ElinterClient(async_get_clientsession(hass), **entry.data)
         self.interval = entry.options.get("poll_interval", DEFAULT_INTERVAL)
         self.failures = 0
@@ -35,14 +45,27 @@ class InverterCoordinator(DataUpdateCoordinator):
         )
 
     async def _async_update_data(self):
+        issue_id = f"wrong_inverter_{self.config_entry.entry_id}"
         try:
             _, values = await self.client.snapshot(self.config_entry.unique_id)
         except (CannotConnect, TimeoutError, ProtocolError, WrongInverter) as err:
-            self.failures = min(self.failures + 1, 4)
+            if isinstance(err, WrongInverter):
+                ir.async_create_issue(
+                    self.hass,
+                    DOMAIN,
+                    issue_id,
+                    config_entry_id=self.config_entry.entry_id,
+                    is_fixable=False,
+                    severity=ir.IssueSeverity.ERROR,
+                    translation_key="wrong_inverter",
+                    translation_placeholders={"name": self.config_entry.title},
+                )
+            self.failures = min(self.failures + 1, 5)
             self.update_interval = timedelta(
-                seconds=min(600, self.interval * 2**self.failures)
+                seconds=min(300, self.interval * 2**self.failures)
             )
             raise UpdateFailed(str(err) or "Logger read timed out") from err
+        ir.async_delete_issue(self.hass, DOMAIN, issue_id)
         self.failures = 0
         self.update_interval = timedelta(seconds=self.interval)
         return values

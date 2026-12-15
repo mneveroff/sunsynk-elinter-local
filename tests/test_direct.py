@@ -81,10 +81,17 @@ class Reads(unittest.TestCase):
             self.assertEqual(values["battery_temperature"], 25)
             self.assertEqual(values["grid_ct_power"], -161 * scale)
             self.assertEqual(values["pv_power"], solar)
-            self.assertEqual(len(values), len(profile.sensors))
+            self.assertEqual(
+                len(values) + 1, len(profile.sensors) + len(profile.binary)
+            )
             registers[184] = 101
             with self.assertRaises(ProtocolError):
                 profile.decode(registers)
+
+    def test_solark_pv_is_unsigned(self):
+        r = dict.fromkeys(range(200), 0)
+        r.update({186: 32768, 187: 32768, 188: 32768})
+        self.assertEqual(PROFILES[SOLARK].decode(r)["pv_power"], 3 * 32768)
 
     def test_energy_high_word(self):
         r = dict.fromkeys(range(200), 0)
@@ -165,3 +172,171 @@ class Connection(unittest.IsolatedAsyncioTestCase):
                 self.assertIn(spec.key, strings["entity"]["sensor"])
         for spec in PROFILES[SUNSYNK].sensors:
             self.assertEqual(strings["entity"]["sensor"][spec.key]["name"], spec.name)
+
+    async def test_one_timeout_does_not_drop_a_poll(self):
+        from custom_components.elinter_direct.api import CannotConnect
+
+        client = ElinterClient(None, "192.0.2.1", delay=0)
+        serial = list(struct.unpack(">5H", b"TESTABC123"))
+        calls = []
+
+        async def read(start, count):
+            calls.append(start)
+            if len(calls) == 2:
+                raise CannotConnect("temporary timeout")
+            if start == 0:
+                return [3, 0, 0, *serial]
+            return [0] * count
+
+        client._read = read
+        _, values = await client.snapshot()
+        self.assertEqual(values["battery_soc"], 0)
+        self.assertEqual(calls[:3], [0, 70, 70])
+
+    async def test_one_retry_budget_and_protocol_failure(self):
+        from custom_components.elinter_direct.api import CannotConnect
+
+        for error, attempts in ((CannotConnect(), 2), (ProtocolError(), 1)):
+            reader = ElinterClient(None, "192.0.2.1")
+            reader._read = AsyncMock(side_effect=error)
+            with self.assertRaises(type(error)):
+                await reader.snapshot()
+            self.assertEqual(reader._read.await_count, attempts)
+
+    async def test_unsupported_timer_isolated(self):
+        from custom_components.elinter_direct.protocol import UnsupportedRange
+
+        client = ElinterClient(None, "192.0.2.1")
+
+        async def fetch(start, count):
+            if start == 0:
+                return [3, 0, 0, *struct.unpack(">5H", b"TESTABC123")]
+            if start == 268:
+                raise UnsupportedRange()
+            return [0] * count
+
+        client._read = AsyncMock(side_effect=fetch)
+        for _ in range(2):
+            _, values = await client.snapshot()
+            self.assertIsNone(values["timer"])
+            self.assertEqual(values["grid_import_power"], 0)
+        self.assertEqual(sum(c.args[0] == 268 for c in client._read.await_args_list), 1)
+        self.assertEqual(client.unsupported, {268})
+
+    def test_sunsynk_settings(self):
+        regs = dict.fromkeys(range(316), 0)
+        regs.update(
+            {
+                16: 50000,
+                22: 0x1A0C,
+                23: 0x0F13,
+                24: 0x012B,
+                59: 2,
+                103: 4096,
+                106: 32768,
+                172: 65526,
+                190: 12,
+                194: 1,
+                232: 1,
+                248: 255,
+                250: 30,
+                251: 530,
+                256: 4000,
+                268: 100,
+                274: 5,
+            }
+        )
+        data = PROFILES[SUNSYNK].decode(regs)
+        self.assertEqual(data["inverter_time"], "2026-12-15 19:01:43")
+        self.assertEqual(data["rated_power"], 5000)
+        self.assertEqual(data["fault"], "F13 F64")
+        self.assertEqual(data["overall_state"], "ok")
+        self.assertTrue(data["use_timer"])
+        self.assertEqual(
+            data["timer"][0],
+            {
+                "start": "00:30",
+                "end": "05:30",
+                "power_w": 4000,
+                "soc": 100,
+                "grid_charge": True,
+                "gen_charge": False,
+                "flags_raw": 5,
+            },
+        )
+        self.assertEqual(data["timer"][-1]["end"], "00:30")
+        self.assertEqual(
+            (data["grid_export_power"], data["grid_import_power"]), (10, 0)
+        )
+        self.assertEqual(
+            (data["battery_charge_power"], data["battery_discharge_power"]), (0, 12)
+        )
+        regs.update({22: 65535, 250: 2360, 194: 65535, 218: 110, 314: 65535})
+        data = PROFILES[SUNSYNK].decode(regs)
+        for key in (
+            "inverter_time",
+            "timer",
+            "grid_connected",
+            "battery_restart_capacity",
+            "battery_charge_limit_current",
+        ):
+            self.assertIsNone(data[key], key)
+
+    async def test_poll_deadline_and_recovery(self):
+        import asyncio
+        from unittest.mock import patch
+
+        client = ElinterClient(None, "192.0.2.1")
+
+        async def blocked(*args):
+            await asyncio.Event().wait()
+
+        client._read = blocked
+        with (
+            patch("custom_components.elinter_direct.api.POLL_TIMEOUT", 0.01),
+            self.assertRaises(TimeoutError),
+        ):
+            await client.snapshot()
+        self.assertFalse(client._lock.locked())
+
+    async def test_malformed_reply_after_retry_fails_closed(self):
+        from custom_components.elinter_direct.api import CannotConnect
+
+        client = ElinterClient(None, "192.0.2.1")
+        client._read = AsyncMock(side_effect=[CannotConnect(), ProtocolError()])
+        with self.assertRaises(ProtocolError):
+            await client.snapshot()
+        self.assertEqual(client.retries, 1)
+        self.assertEqual(client._read.await_count, 2)
+
+    async def test_transient_bad_http_body(self):
+        import json
+        from unittest.mock import MagicMock
+
+        session = MagicMock()
+        response = session.post.return_value.__aenter__.return_value
+        response.status = 200
+
+        async def body(limit):
+            if session.post.call_count == 1:
+                yield b"invalid"
+                return
+            request = bytes.fromhex(
+                json.loads(session.post.call_args.kwargs["data"])["data"]
+            )
+            _, _, start, count = struct.unpack(">BBHH", request[:6])
+            words = (
+                struct.pack(">3H", 3, 0, 0) + b"TESTABC123"
+                if start == 0
+                else bytes(count * 2)
+            )
+            raw = bytes([1, 3, len(words)]) + words
+            yield json.dumps(
+                {"data": (raw + crc16(raw).to_bytes(2, "little")).hex()}
+            ).encode()
+
+        response.content.iter_chunked = MagicMock(side_effect=body)
+        client = ElinterClient(session, "192.0.2.1", delay=0)
+        _, values = await client.snapshot()
+        self.assertEqual(client.retries, 1)
+        self.assertEqual(values["battery_soc"], 0)

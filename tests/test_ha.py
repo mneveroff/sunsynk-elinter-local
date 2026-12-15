@@ -1,13 +1,25 @@
 """Exercise both profiles with a real, temporary HA registry and simulated data."""
 
+import re
 import tempfile
 import unittest
+from datetime import UTC, datetime
+from pathlib import Path
 from unittest.mock import patch
 
+import yaml
 from homeassistant import bootstrap, config_entries, core, loader
+from homeassistant.helpers import issue_registry as ir
 
-from custom_components.elinter_direct.api import CannotConnect, ElinterClient
+from custom_components.elinter_direct.api import (
+    CannotConnect,
+    ElinterClient,
+    WrongInverter,
+)
 from custom_components.elinter_direct.const import DOMAIN, SOLARK, SUNSYNK
+from custom_components.elinter_direct.diagnostics import (
+    async_get_config_entry_diagnostics,
+)
 from custom_components.elinter_direct.profiles import PROFILES
 
 
@@ -26,7 +38,8 @@ class Setup(unittest.IsolatedAsyncioTestCase):
             try:
                 with patch.object(ElinterClient, "snapshot", autospec=True) as snap:
                     for index, model in enumerate((SUNSYNK, SOLARK), 1):
-                        data = PROFILES[model].decode(dict.fromkeys(range(200), 42))
+                        data = PROFILES[model].decode(dict.fromkeys(range(316), 42))
+                        data["last_report"] = datetime.now(UTC)
                         snap.return_value = (model, data)
                         form = await hass.config_entries.flow.async_init(
                             DOMAIN, context={"source": "user"}
@@ -47,7 +60,8 @@ class Setup(unittest.IsolatedAsyncioTestCase):
                         )
                         sensors = [
                             state
-                            for state in hass.states.async_all("sensor")
+                            for state in hass.states.async_all()
+                            if state.domain in ("sensor", "binary_sensor")
                             if PROFILES[model].manufacturer.lower().replace("-", "_")
                             in state.entity_id
                         ]
@@ -56,6 +70,26 @@ class Setup(unittest.IsolatedAsyncioTestCase):
                             DOMAIN, context={"source": "user"}, data=opts
                         )
                         self.assertEqual(duplicate["reason"], "already_configured")
+                        coordinator = entry.runtime_data
+                        diagnostic = await async_get_config_entry_diagnostics(
+                            hass, entry
+                        )
+                        self.assertTrue(diagnostic["last_poll_ok"])
+                        self.assertNotIn(opts["host"], repr(diagnostic))
+                        self.assertNotIn("unique_id", diagnostic)
+                        self.assertEqual(len(sensors), 64 if model == SUNSYNK else 33)
+                        if model == SUNSYNK:
+                            self.check_examples(
+                                {sensor.entity_id for sensor in sensors}
+                            )
+                            timer = hass.states.get(
+                                "sensor.sunsynk_e_linter_direct_timer"
+                            )
+                            self.assertEqual(len(timer.attributes["slots"]), 6)
+                            self.assertIn(
+                                "sensor.sunsynk_e_linter_direct_grid_current",
+                                hass.states.async_entity_ids(),
+                            )
                         snap.side_effect = CannotConnect("test outage")
                         await entry.runtime_data.async_refresh()
                         self.assertTrue(
@@ -64,6 +98,19 @@ class Setup(unittest.IsolatedAsyncioTestCase):
                                 for s in sensors
                             )
                         )
+                        self.assertEqual(
+                            coordinator.update_interval.total_seconds(), 60
+                        )
+                        for delay in (120, 240, 300, 300):
+                            await coordinator.async_refresh()
+                            self.assertEqual(
+                                coordinator.update_interval.total_seconds(), delay
+                            )
+                        snap.side_effect = WrongInverter("address changed")
+                        await coordinator.async_refresh()
+                        issue_id = f"wrong_inverter_{entry.entry_id}"
+                        registry = ir.async_get(hass)
+                        self.assertIsNotNone(registry.async_get_issue(DOMAIN, issue_id))
                         snap.side_effect = None
                         await entry.runtime_data.async_refresh()
                         self.assertTrue(
@@ -72,6 +119,10 @@ class Setup(unittest.IsolatedAsyncioTestCase):
                                 for s in sensors
                             )
                         )
+                        self.assertEqual(
+                            coordinator.update_interval.total_seconds(), 30
+                        )
+                        self.assertIsNone(registry.async_get_issue(DOMAIN, issue_id))
                         options = await hass.config_entries.options.async_init(
                             entry.entry_id
                         )
@@ -85,3 +136,14 @@ class Setup(unittest.IsolatedAsyncioTestCase):
                         )
             finally:
                 await hass.async_stop(force=True)
+
+    def check_examples(self, entities):
+        for example in (Path(__file__).resolve().parents[1] / "examples").glob(
+            "*.yaml"
+        ):
+            with self.subTest(example=example.name):
+                text = example.read_text()
+                self.assertTrue(yaml.safe_load(text))
+                used = set(re.findall(r"(?:binary_)?sensor\.sunsynk_\w+", text))
+                self.assertTrue(used)
+                self.assertFalse(used - entities, used - entities)

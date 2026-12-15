@@ -1,60 +1,63 @@
-# Install E-Linter Local for Sunsynk
+# Install E-Linter Direct
 
-You need a compatible E-Linter logger, a stable LAN address for Home Assistant and control of the logger’s DNS.
-**Redirecting the logger interrupts updates to Sunsynk Connect.** Save the current DNS settings so you can switch back.
+Use Home Assistant Core 2026.12 or later.
+[Check the inverter and logger models](../../README.md#compatibility).
+If you use the old DNS receiver, read the [migration guide](../migration.md) first.
 
-I tested the same AEMT-0005-01 over Ethernet and 2.4 GHz Wi-Fi. The Wi-Fi-only stick is still unverified.
+## Download the integration
 
-Choose Ethernet or Wi-Fi on the logger. The app uses the same settings for both. If you switch, check the new connection’s MAC and IP addresses and update any DNS or firewall rules tied to the old ones.
+Choose one method.
 
-## 1. Add the repository
+- **Marketplace**. [Open the repository](https://my.home-assistant.io/redirect/marketplace_repository/?owner=mneveroff&repository=sunsynk-elinter-local&category=integration) or select **Settings → Marketplace → Add from link** and enter `mneveroff/sunsynk-elinter-local`.
+  Connect GitHub if prompted, add the repository and select **Install**.
+  This is a custom repository.
+- **HACS**. Under **Custom repositories**, add `https://github.com/mneveroff/sunsynk-elinter-local` as an **Integration**.
+  Search for **E-Linter Direct** and download it.
+- **Manual**. Download the source archive from [Releases](https://github.com/mneveroff/sunsynk-elinter-local/releases).
+  Copy the entire [elinter_direct](../../custom_components/elinter_direct) folder into the Home Assistant configuration directory under `custom_components`.
+  Check for `custom_components/elinter_direct/manifest.json`.
 
-Use **Home Assistant OS** with a running MQTT broker and the [MQTT integration](https://www.home-assistant.io/integrations/mqtt/).
-If you need a broker, install **Mosquitto broker** from **Settings → Apps → Install app**, start it and confirm MQTT under **Settings → Devices & services**.
+Restart Home Assistant Core after installation.
 
-[![Add the app repository to Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fmneveroff%2Fhome-assistant-apps)
+## Connect the logger
 
-1. Click the button and confirm **Add**. To add it manually, open **Settings → Apps → Install app → ⋮ → Repositories**, paste `https://github.com/mneveroff/home-assistant-apps` and select **Add**.
-2. Return to **Settings → Apps → Install app** and search for **E-Linter Local for Sunsynk** under **Apps by @mneveroff**.
+Set up one inverter per logger.
 
-## 2. Install the app
+1. Find the logger in your router’s client list and reserve its IPv4 address.
+   Allow Home Assistant to reach the logger on TCP 80.
+   Keep this port off the public internet.
+2. Open **Settings → Devices & services → Add integration** and search for **E-Linter Direct**.
+3. Enter the logger address, choose the exact inverter model and select **Submit**.
+   The address in the screenshot is an example.
+   The unit ID is usually 1.
 
-Select **Install**. The screenshots show local test builds, so the names and version numbers may differ.
+![Connection form with an example address and Sunsynk selected](form.png)
 
-![Install E-Linter Local for Sunsynk](logger-1.png)
+## Check the readings
 
-Wait for installation to finish. **Stopped** is expected at this point. Leave **Start on boot** off until you have checked the readings.
+Open **E-Linter Direct** and select the device.
+Check that **Last report** advances under **Diagnostic**.
+Compare **Battery SOC** and **Grid voltage** with the inverter.
 
-![Installed app ready for configuration](logger-2.png)
+![E-Linter Direct with one Sunsynk device and 64 entities](entry.png)
 
-## 3. Configure E-Linter Local for Sunsynk
+## Adjust the interval
 
-Leave **External MQTT broker** blank when using the Mosquitto app. For an external broker, enter its host, port and credentials.
+Select the gear next to the device under **Devices & services → E-Linter Direct**.
+Choose 15 to 300 seconds.
+A set of reads takes a few more seconds.
 
-In **Configuration**, set **Inverter time zone** to the inverter’s local zone, for example `Europe/London`. The app answers the logger’s clock requests.
-Leave **Raw recording (days)** at zero. The model field only changes the display label. Save the settings.
+![Update frequency set to 30 seconds](options.png)
 
-![Configuration example for E-Linter Local for Sunsynk](logger-3.png)
+## Troubleshooting
 
-## 4. Start and verify live readings
-
-Select **Start** and open **Log**.
-
-![Running app and controls](logger-4.png)
-
-### Route the logger to Home Assistant
-
-1. Check **Log** for an MQTT connection and a listener on TCP 51100. A waiting message is normal until the logger connects.
-2. Stop any previous E-Linter receiver. Check the hostnames your logger uses. For the tested UK logger, create local DNS A records for both `ukiot.sunsynk.net` and `iot.e-linter.com` pointing to the **Home Assistant host’s LAN address**.
-3. Apply the overrides only to the logger where possible. Allow the logger to reach TCP 51100 on that host over the trusted LAN. Keep this unencrypted port off the internet.
-4. Once the logger reconnects, allow about five minutes for the first power report. Look for both settings and measurements in **Log**.
-
-### Check the inverter readings
-
-Open **Settings → Devices & services → MQTT** and find the Sunsynk device. Compare battery charge and power direction with the inverter display. Check that the real-time receipt timestamp advances on the next report.
-
-If settings arrive alone, check both DNS records from the logger’s network. To return to cloud reporting, restore the previous DNS and firewall rules and let the logger reconnect. Stopping the app alone leaves the DNS overrides in place.
-
-Once the checks pass, enable **Start on boot** and **Watchdog** if you want the app to keep running.
-
-[Configuration reference](https://github.com/mneveroff/home-assistant-apps/blob/main/elinter/DOCS.md) · [Dashboard YAML](https://github.com/mneveroff/sunsynk-elinter-local/blob/main/examples/dashboard.yaml)
+- **Cannot connect**. Check the logger address and firewall rule from the Home Assistant host.
+  A working phone app only confirms cloud access.
+- **Unexpected response**. Check the model and unit ID.
+  Stop other HTTP readers before retrying.
+- **Missing readings**. Download diagnostics from the integration menu.
+  The file lists missing fields, unsupported register groups and retries.
+  Review it before you share it.
+- **New address**. Use **Reconfigure**.
+  The integration checks the inverter identity before it reuses existing entities.
+  Add a replacement inverter as a separate device.

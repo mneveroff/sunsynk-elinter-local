@@ -2,4 +2,4 @@ blank_issues_enabled: true
 contact_links:
 - name: Report hardware compatibility
   url: https://github.com/mneveroff/home-assistant-apps/issues/new?template=elinter.yml
-  about: Share results from the HA app or standalone reader in the shared hardware queue.
+  about: Tell me which inverter and logger you tested with E-Linter Direct or the old MQTT receiver.

@@ -1,5 +1,5 @@
 # Adapted from jayburkard/ha-solark-local. See LICENSE-solark.txt.
-"""Read-only protocol and model-specific register definitions; no Home Assistant dependency."""
+"""E-Linter register reads and numeric conversions."""
 
 import ipaddress
 import struct
@@ -25,51 +25,75 @@ class ProtocolError(Exception):
     pass
 
 
-def crc16(data):
-    crc = 0xFFFF
-    for byte in data:
-        crc ^= byte
+class UnsupportedRange(ProtocolError):
+    pass
+
+
+def crc16(data: bytes) -> int:
+    """CRC-16/MODBUS, with a zero residue when the checksum is included."""
+    remainder = 0xFFFF
+    for octet in data:
+        remainder ^= octet
         for _ in range(8):
-            crc = (crc >> 1) ^ 0xA001 if crc & 1 else crc >> 1
-    return crc
+            remainder, bit = divmod(remainder, 2)
+            if bit:
+                remainder ^= 0xA001
+    return remainder
 
 
-def read_frame(address, start, count):
-    # There is deliberately no function-code argument or raw-command interface.
+def read_frame(address: int, start: int, count: int) -> bytes:
     if (
-        not 1 <= address <= 247
-        or not 1 <= count <= 21
-        or not 0 <= start <= 65536 - count
+        address not in range(1, 248)
+        or count not in range(1, 22)
+        or start < 0
+        or start + count > 65536
     ):
-        raise ValueError(
-            "Invalid read range/address (maximum 21 registers per request)"
-        )
-    frame = struct.pack(">BBHH", address, 3, start, count)
-    return frame + struct.pack("<H", crc16(frame))
+        raise ValueError("Invalid register read")
+    request = bytes([address, 3]) + start.to_bytes(2) + count.to_bytes(2)
+    return request + crc16(request).to_bytes(2, "little")
 
 
-def decode_response(frame, address, count):
-    if len(frame) < 5:
-        raise ProtocolError("Truncated Modbus response")
-    if crc16(frame[:-2]) != int.from_bytes(frame[-2:], "little"):
-        raise ProtocolError("Modbus CRC mismatch")
-    if frame[0] != address:
-        raise ProtocolError("Wrong Modbus address")
-    if frame[1] == 0x83:
-        raise ProtocolError(f"Modbus read exception {frame[2]}")
-    if frame[1] != 3 or frame[2] != count * 2 or len(frame) != count * 2 + 5:
-        raise ProtocolError("Wrong function, byte count, or response length")
-    return list(struct.unpack(f">{count}H", frame[3:-2]))
+def decode_response(frame: bytes, address: int, count: int) -> list[int]:
+    if len(frame) < 5 or crc16(frame):
+        raise ProtocolError("Truncated frame or invalid checksum")
+    unit, function, size = frame[:3]
+    if unit != address:
+        raise ProtocolError("Unexpected unit ID")
+    if function == 0x83 and len(frame) == 5:
+        if size == 2:
+            raise UnsupportedRange("Illegal data address")
+        raise ProtocolError(f"Register read refused ({size})")
+    payload = memoryview(frame)[3:-2]
+    if function != 3 or len(payload) != size or size != 2 * count:
+        raise ProtocolError("Invalid register response")
+    return [value for (value,) in struct.iter_unpack(">H", payload)]
 
 
 @dataclass(frozen=True)
 class Sensor:
     key: str
     name: str
-    register: int | tuple[int, int]
-    unit: str
-    device_class: str
+    register: int | tuple[int, int] | None
+    unit: str | None
+    device_class: str | None
     scale: float = 1
     signed: bool = False
     offset: float = 0
-    state_class: str = "measurement"
+    state_class: str | None = "measurement"
+
+    def read(self, registers):
+        """Combine low and high words before applying the engineering scale."""
+        address = self.register
+        if address is None:
+            raise ValueError("Calculated field")
+        words = address if isinstance(address, tuple) else (address,)
+        if self.state_class is None and any(
+            registers.get(i, 65535) == 65535 for i in words
+        ):
+            return None
+        raw = sum(registers[i] << (16 * n) for n, i in enumerate(words))
+        if self.device_class == "temperature" and raw in (0, 65535):
+            return None
+        if self.signed and raw >= 32768:
+            raw -= 65536
+        return round(raw * self.scale + self.offset, 3)

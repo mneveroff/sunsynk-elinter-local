@@ -4,6 +4,7 @@
 import asyncio
 import json
 import struct
+from datetime import UTC, datetime
 from hashlib import sha256
 
 import aiohttp
@@ -12,6 +13,7 @@ from .const import SUNSYNK
 from .profiles import PROFILES
 from .protocol import (
     ProtocolError,
+    UnsupportedRange,
     decode_response,
     normalize_host,
     read_frame,
@@ -22,8 +24,35 @@ class CannotConnect(Exception):
     """The adapter could not be reached."""
 
 
+class InvalidEnvelope(ProtocolError):
+    """No usable HTTP payload. Retry once before discarding the poll."""
+
+
 class WrongInverter(Exception):
     """The configured address now points to a different inverter."""
+
+
+MAX_RESPONSE = 4096
+POLL_TIMEOUT = 40
+
+
+async def response_frame(response: aiohttp.ClientResponse) -> bytes:
+    if response.status in (502, 503, 504):
+        raise CannotConnect(f"Temporary HTTP error {response.status}")
+    if response.status != 200:
+        raise ProtocolError(f"Logger returned HTTP {response.status}")
+    raw = bytearray()
+    async for chunk in response.content.iter_chunked(MAX_RESPONSE):
+        raw.extend(chunk)
+        if len(raw) > MAX_RESPONSE:
+            raise ProtocolError("Logger response too large")
+    try:
+        obj = json.loads(raw)
+        if isinstance(obj, dict) and isinstance(obj.get("data"), str):
+            return bytes.fromhex(obj["data"])
+    except (ValueError, RecursionError):
+        pass
+    raise InvalidEnvelope("Invalid logger response")
 
 
 class ElinterClient:
@@ -47,53 +76,53 @@ class ElinterClient:
         self.model, self.address = model, address
         self.session, self.delay = session, delay
         self.timeout = aiohttp.ClientTimeout(total=timeout)
-        authority = f"[{self.host}]" if ":" in self.host else self.host
-        self.url = f"http://{authority}:{port}/fdbg.cgi"
+        self.unsupported = set()
+        self.retries = 0
+        self.url = f"http://{self.host}:{port}/fdbg.cgi"
         self._lock = asyncio.Lock()
 
-    async def _read(self, start, count):
-        frame = read_frame(self.address, start, count)
-        payload = json.dumps({"data": frame.hex(" ").upper()}, separators=(",", ":"))
+    async def _read(self, start: int, count: int) -> list[int]:
+        request = read_frame(self.address, start, count)
+        body = b'{"data":"' + request.hex(" ").upper().encode("ascii") + b'"}'
         try:
             async with self.session.post(
                 self.url,
-                data=payload,
-                headers={
-                    "Content-Type": "application/octet-stream",
-                    "Connection": "close",
-                },
+                data=body,
                 timeout=self.timeout,
+                headers={
+                    "Connection": "close",
+                    "Content-Type": "application/octet-stream",
+                },
                 allow_redirects=False,
             ) as response:
-                if response.status != 200:
-                    raise ProtocolError(f"Adapter HTTP status {response.status}")
-                body = bytearray()
-                async for chunk in response.content.iter_chunked(4096):
-                    body.extend(chunk)
-                    if len(body) > 4096:
-                        raise ProtocolError("Oversized adapter response")
-                try:
-                    result = json.loads(body)
-                    frame = bytes.fromhex(result["data"])
-                except (ValueError, KeyError, TypeError) as error:
-                    raise ProtocolError("Invalid adapter response") from error
-                return decode_response(frame, self.address, count)
+                return decode_response(
+                    await response_frame(response), self.address, count
+                )
         except (aiohttp.ClientError, TimeoutError) as error:
             raise CannotConnect(
-                "Could not communicate with the local adapter"
+                f"{type(error).__name__} reading register {start}"
             ) from error
         finally:
             await asyncio.sleep(self.delay)
 
     async def snapshot(self, expected_id: str | None = None):
         """Only return complete readings from the paired inverter."""
-        async with self._lock, asyncio.timeout(24):
+        async with asyncio.timeout(POLL_TIMEOUT), self._lock:
+            retried = False
+
+            async def fetch(start, count):
+                nonlocal retried
+                try:
+                    return await self._read(start, count)
+                except (CannotConnect, InvalidEnvelope):
+                    if retried:
+                        raise
+                    retried = True
+                    self.retries += 1
+                    return await self._read(start, count)
+
             profile = PROFILES[self.model]
-            identity = (
-                await self._read(0, 8)
-                if self.model == SUNSYNK
-                else await self._read(3, 5)
-            )
+            identity = await fetch(0, 8) if self.model == SUNSYNK else await fetch(3, 5)
             if self.model == SUNSYNK and identity[0] not in (3, 0x103):
                 raise ProtocolError("Unexpected inverter type")
             serial = struct.pack(">5H", *identity[-5:]).strip(b"\x00 ")
@@ -103,7 +132,19 @@ class ElinterClient:
             if expected_id is not None and unique_id != expected_id:
                 raise WrongInverter("The inverter at this address has changed")
             registers = {}
-            for start, count in profile.ranges:
-                words = await self._read(start, count)
+            for start, count in profile.ranges + profile.extras:
+                if start in self.unsupported:
+                    continue
+                try:
+                    words = await fetch(start, count)
+                except UnsupportedRange:
+                    if (start, count) not in profile.extras:
+                        raise
+                    self.unsupported.add(start)
+                    continue
                 registers.update(enumerate(words, start))
-            return unique_id, profile.decode(registers)
+            if self.model != SUNSYNK and registers[150] > 1800 and registers[151] < 500:
+                raise ProtocolError("Expected a split-phase inverter")
+            values = profile.decode(registers)
+            values["last_report"] = datetime.now(UTC)
+            return unique_id, values

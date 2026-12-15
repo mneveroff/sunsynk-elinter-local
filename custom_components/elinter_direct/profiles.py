@@ -1,10 +1,10 @@
 """Model-specific register layouts for E-Linter Direct."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from .const import SOLARK, SUNSYNK
 from .protocol import ProtocolError, Sensor
-from .solark import SOLARK_SENSORS
+from .status import BLOCKS, SETTINGS, STATUS, SWITCHES, status
 
 
 @dataclass(frozen=True)
@@ -14,29 +14,70 @@ class Profile:
     ranges: tuple[tuple[int, int], ...]
     fields: tuple[Sensor, ...]
 
+    extras: tuple[tuple[int, int], ...] = ()
+
+    @property
+    def binary(self):
+        return SWITCHES if self.extras else {}
+
     @property
     def sensors(self):
-        return (*self.fields, Sensor("pv_power", "PV power", 0, "W", "power"))
+        powers = ["pv_power", "battery_charge_power", "battery_discharge_power"]
+        if self.extras:
+            powers.extend(["grid_import_power", "grid_export_power"])
+        derived = tuple(
+            Sensor(
+                k,
+                "PV power" if k == "pv_power" else k.replace("_", " ").capitalize(),
+                None,
+                "W",
+                "power",
+            )
+            for k in powers
+        )
+        return (
+            *self.fields,
+            *derived,
+            Sensor(
+                "last_report", "Last report", None, None, "timestamp", state_class=None
+            ),
+            *(
+                (*STATUS, Sensor("grid_current", "Grid current", None, "A", "current"))
+                if self.extras
+                else ()
+            ),
+        )
 
     def decode(self, registers):
-        values = {}
-        for field in self.fields:
-            if isinstance(field.register, tuple):
-                lo, hi = field.register
-                raw = registers[lo] | (registers[hi] << 16)
-            else:
-                raw = registers[field.register]
-            if field.device_class == "temperature" and raw in (0, 65535):
-                values[field.key] = None
-                continue
-            if field.signed and raw >= 32768:
-                raw -= 65536
-            values[field.key] = round(raw * field.scale + field.offset, 3)
+        values = {field.key: field.read(registers) for field in self.fields}
         if not 0 <= values["battery_soc"] <= 100:
             raise ProtocolError("Invalid battery percentage")
         values["pv_power"] = sum(
             v for k, v in values.items() if k.startswith("pv") and k.endswith("_power")
         )
+        watts = values["battery_power"]
+        values.update(
+            battery_charge_power=max(0, -watts), battery_discharge_power=max(0, watts)
+        )
+        if self.extras:
+            values["grid_current"] = round(
+                sum(
+                    registers[i] if registers[i] < 32768 else registers[i] - 65536
+                    for i in (160, 161)
+                )
+                / 100,
+                2,
+            )
+            ct = values["grid_ct_power"]
+            values.update(grid_import_power=max(0, ct), grid_export_power=max(0, -ct))
+            values.update(status(registers))
+            for key in (
+                "battery_low_capacity",
+                "battery_restart_capacity",
+                "battery_shutdown_capacity",
+            ):
+                if (values[key] or 0) > 100:
+                    values[key] = None
         return values
 
 
@@ -52,7 +93,7 @@ def energy(key, address):
     )
 
 
-# Same quantities and polarity as the receiver in measurements.py.
+# Keep energy words in low, high order even when frequency separates them.
 SUNSYNK_FIELDS = (
     Sensor("battery_soc", "Battery SOC", 184, "%", "battery"),
     Sensor("battery_voltage", "Battery voltage", 183, "V", "voltage", 0.01),
@@ -115,17 +156,60 @@ SUNSYNK_FIELDS = (
     energy("day_pv_energy", 108),
 )
 
+
+# Split-phase voltage and CT conventions follow Sol-Ark Local (LICENSE-solark.txt).
+def split_phase_fields():
+    for field in SUNSYNK_FIELDS:
+        if field.key.startswith(("battery_", "pv1_", "pv2_")) or field.key in (
+            "inverter_power",
+            "inverter_frequency",
+            "grid_frequency",
+        ):
+            yield (
+                replace(field, signed=False)
+                if field.key in ("pv1_power", "pv2_power")
+                else field
+            )
+    for group, start in (("grid", 150), ("inverter", 154)):
+        for index, leg in enumerate(("_l1", "_l2", "")):
+            label = leg[1:].upper() or "L1-L2"
+            yield Sensor(
+                f"{group}_voltage{leg}",
+                f"{group.title()} {label} voltage",
+                start + index,
+                "V",
+                "voltage",
+                0.1,
+            )
+    for kind, start in (("grid", 167), ("grid_ct", 170)):
+        for index, leg in enumerate(("_l1", "_l2", "")):
+            label = "Grid CT" if kind == "grid_ct" else "Grid internal"
+            yield Sensor(
+                f"{kind}_power{leg}",
+                f"{label} {leg[1:].upper() or 'total'} power",
+                start + index,
+                "W",
+                "power",
+                10,
+                True,
+            )
+    yield Sensor("pv3_power", "PV3 power", 188, "W", "power")
+    yield Sensor("pv3_voltage", "PV3 voltage", 113, "V", "voltage", 0.1)
+    yield Sensor("pv3_current", "PV3 current", 114, "A", "current", 0.1)
+
+
 PROFILES = {
     SUNSYNK: Profile(
         "Sunsynk",
         "SYNK-5K-SG04LP1",
         ((70, 17), (90, 8), (108, 5), (150, 20), (172, 12), (184, 10)),
-        SUNSYNK_FIELDS,
+        SUNSYNK_FIELDS + SETTINGS,
+        BLOCKS,
     ),
     SOLARK: Profile(
         "Sol-Ark",
         "18K PV",
         ((79, 21), (100, 20), (120, 20), (140, 20), (160, 20), (180, 20)),
-        tuple(SOLARK_SENSORS),
+        tuple(split_phase_fields()),
     ),
 }

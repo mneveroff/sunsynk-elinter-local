@@ -1,102 +1,60 @@
-# E-Linter Direct for Home Assistant
+# How Direct reads the logger
 
-Read your inverter over the local network using the E-Linter logger already plugged into it.
-Home Assistant requests measurements directly from the logger.
-You do not need an MQTT broker, DNS overrides, cloud credentials or a separate Modbus adapter.
+[Installation](install/README.md) · [Migration](migration.md) · [Example dashboards](../examples/README.md)
 
-This is an experimental, read-only integration.
-Keep your existing monitoring in place until you have checked the readings.
+The logger carries Modbus RTU reads over local HTTP.
+Direct sends only function 03.
+It checks the address, length and CRC of each reply and checks the inverter identity on each poll.
+Choose the exact model because the serial number alone cannot identify the register layout.
 
-## Check your equipment
+## Readings
 
-| Inverter | Status | Readings |
+| Group | Sunsynk SYNK-5K-SG04LP1 | Sol-Ark 18K PV |
 | --- | --- | --- |
-| Sunsynk SYNK-5K-SG04LP1 | Tested on one AEMT-0005-01 on Ethernet | Two PV inputs, grid, load, battery, temperatures and daily and lifetime energy |
-| Sol-Ark 18K PV | Experimental, tested with simulated readings only | Three PV inputs, split-phase voltages, grid, battery and temperature |
+| PV | Two inputs and total power | Three inputs and total power |
+| Battery | Charge, voltage, current, temperature, signed power, charge and discharge power | Same |
+| Grid | Frequency, voltage, current, internal and CT power, import, export, connection | Frequency, split-phase voltages, internal and CT power for each leg and total |
+| Inverter | Voltage, current, power, frequency, two temperatures, rated power, clock, state and fault codes | Split-phase voltages, power and frequency |
+| House | Demand and frequency | Unverified |
+| Energy | Daily and lifetime solar, load, battery charge, battery discharge, import and export | Unverified |
+| Settings | Timer, six slots, battery limits, grid charging, export and load priority | Unverified |
 
-Choose the exact model.
-The same register can mean different things on different inverters.
-For example, the 18K PV profile scales grid power by ten.
-The integration checks identity on each update but cannot identify every model from the serial number.
-Other models, the Wi-Fi-only stick and Solarman loggers are outside this test.
+Battery power and current are positive during discharge and negative during charging.
+This differs from the sign used by Sol-Ark Local.
+For Sunsynk, positive grid CT power means import.
+Check CT direction against a known import.
+The two profiles use different CT scales.
+Each poll takes several seconds, so power readings can differ briefly as demand changes.
 
-## Install the preview
+**Timer** shows the start time and SOC target of each period.
+The `slots` attribute includes the end time, power in watts, grid and generator charge flags and raw flags.
+**Use timer** shows whether the timer is enabled.
+**Inverter time** is the inverter’s local wall clock.
+**Last report** is the time Home Assistant finished a successful poll.
 
-1. Use Home Assistant Core 2026.12 or later.
-   Reserve the logger's IPv4 address in your router.
-   Allow Home Assistant to reach that address on TCP port 80.
-2. Copy the entire [elinter_direct folder](../custom_components/elinter_direct) into the Home Assistant configuration directory under `custom_components`.
-   Check that the resulting path is `custom_components/elinter_direct/manifest.json`.
-3. Restart Home Assistant Core.
-4. Open **Settings → Devices & services → Add integration** and search for **E-Linter Direct**.
-5. Enter the logger's local IPv4 address and choose your inverter model.
-   Leave the Modbus unit ID at 1 unless your installer changed it.
-6. Open the device and check battery charge, power and grid readings against the inverter display.
-   Use **Configure** to set the interval from 15 to 300 seconds.
-   The default is 30 seconds.
+## Recovery
 
-Use **Reconfigure** if the logger moves to a different address.
-The integration checks the inverter identity before reusing the existing entities.
-It does not send settings or clock updates.
-It cannot restore cloud access if the logger is already redirected or blocked.
-The direct reader has been tested with the existing local receiver running.
-Simultaneous operation with Sunsynk Connect still needs testing.
+The default delay between polls is 30 seconds.
+Each poll has a 40 second deadline and one retry for a network error or malformed HTTP payload.
+A bad frame or changed identity ends the poll.
+After a failed poll, entities become unavailable and the delay doubles, up to 5 minutes.
+If another inverter answers, Home Assistant also raises a repair notice.
+A complete poll restores the normal delay.
+If firmware explicitly rejects an optional register group as an illegal address, its readings stay unknown until reload.
+Other groups continue updating.
 
-## Using the readings
-For Sunsynk, paste the [example card](../examples/direct.yaml) into a manual card on a dashboard.
-Check the entity IDs against the ones on your device.
+## Development
 
-Battery power and current are positive during discharge and negative during charging for both profiles.
-The sign for the 18K PV differs from Sol-Ark Local.
-Check your CT direction against a known import before relying on grid power.
-The Sunsynk profile reads energy counters directly from the inverter.
-Only add one source per meter to the Energy dashboard.
+The [Sunsynk definitions](../custom_components/elinter_direct/profiles.py) use the names, units and signs from [KellerZA Sunsynk](https://github.com/kellerza/sunsynk/tree/7da179e625dffe0c4a0faecf0ac1801464e40d24).
+[PR 708](https://github.com/kellerza/sunsynk/pull/708) prompted the test on this logger.
+The HTTP client, frame checks and split-phase mapping draw on [Sol-Ark Local](https://github.com/jayburkard/ha-solark-local/tree/9ad28b01c4d5dd0841b1891ef0183de14c129a63) under its [MIT licence](../custom_components/elinter_direct/LICENSE-solark.txt).
 
-One poll collects several groups of registers over a few seconds.
-If any request fails, the integration marks the readings unavailable and increases the time between attempts.
-It resumes normal polling after a complete successful read.
-Do not use two HTTP readers on the same logger.
-Keep the HTTP interface on a trusted local network.
-
-## Existing MQTT installations
-
-E-Linter Direct creates a separate device.
-It does not rename entities or copy history.
-The existing app can continue to receive pushed reports while you compare readings.
-The [MQTT dashboard](../examples/dashboard.yaml) and existing automations still use the original entities.
-Check energy counters and automations before switching any references.
-To stop the preview, disable or remove E-Linter Direct in **Devices & services**.
-Remove only its directory and restart Core to uninstall the code.
-
-## Implementation and credits
-
-The logger transports Modbus RTU reads over HTTP.
-The client issues only function 03 and checks the device address, response length and CRC.
-Profiles specify read ranges, units, signs and scales.
-No raw device identity appears in the entity names.
-
-The HTTP client, frame checks and Sol-Ark map are adapted from [jayburkard/ha-solark-local](https://github.com/jayburkard/ha-solark-local/tree/9ad28b01c4d5dd0841b1891ef0183de14c129a63) under its [MIT licence](../custom_components/elinter_direct/LICENSE-solark.txt).
-The Sunsynk profile builds on the existing local measurements and uses the sensor names and conventions in [KellerZA Sunsynk](https://github.com/kellerza/sunsynk/tree/7da179e625dffe0c4a0faecf0ac1801464e40d24).
-[Draft PR 708](https://github.com/kellerza/sunsynk/pull/708) prompted testing on this logger.
-The [comparison script](../tests/compare_kellerza.py) checks synthetic readings against a separate installation of that library.
-Home Assistant does not load KellerZA or an MQTT client to use this integration.
-
-## Run the checks
-
-Use Python 3.14 with Home Assistant Core 2026.12.2 and paho-mqtt installed.
-Run the following from the repository root.
+Use Python 3.14 and Home Assistant Core 2026.12.2.
+The integration has no extra runtime dependencies.
+The optional comparison uses KellerZA’s actual sensor decoders in a separate Python environment at the revision linked above.
+It checks 52 fields in two synthetic scenarios.
 
 ```sh
-python -m unittest
 python -m unittest discover -s tests
-```
-
-For an independent check, install KellerZA Sunsynk in a separate environment.
-Pass the path to its Python executable to the comparison script.
-
-```sh
 PYTHONPATH=. python tests/compare_kellerza.py /path/to/sunsynk/.venv/bin/python
 ```
-
-The test compares 35 measurements in each of two scenarios.
-It checks the sum of the two PV inputs separately.

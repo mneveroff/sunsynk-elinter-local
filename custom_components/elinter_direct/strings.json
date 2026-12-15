@@ -4,14 +4,14 @@
     "step": {
       "user": {
         "title": "Connect to your E-Linter logger",
-        "description": "Choose the exact inverter model. Home Assistant will check the inverter and read its measurements. Only one local HTTP reader should poll this logger.",
+        "description": "Select your inverter model. Use only one HTTP reader per logger. This integration reads measurements and settings without changing them.",
         "data": {
           "host": "Logger IPv4 address",
           "model": "Inverter model",
           "address": "Modbus unit ID"
         },
         "data_description": {
-          "host": "Enter the local IP address of the Ethernet or Wi-Fi logger.",
+          "host": "Use the address of the logger on your home network.",
           "address": "Leave at 1 unless your installer changed it."
         }
       },
@@ -74,41 +74,14 @@
       "battery_temperature": {
         "name": "Battery temperature"
       },
-      "dc_transformer_temperature": {
-        "name": "DC transformer temperature"
-      },
-      "radiator_temperature": {
-        "name": "Radiator temperature"
-      },
       "grid_frequency": {
         "name": "Grid frequency"
-      },
-      "grid_voltage": {
-        "name": "Grid voltage"
-      },
-      "grid_power": {
-        "name": "Grid power"
-      },
-      "grid_ct_power": {
-        "name": "Grid CT power"
-      },
-      "inverter_voltage": {
-        "name": "Inverter voltage"
-      },
-      "inverter_current": {
-        "name": "Inverter current"
       },
       "inverter_power": {
         "name": "Inverter power"
       },
       "inverter_frequency": {
         "name": "Inverter frequency"
-      },
-      "load_power": {
-        "name": "Load power"
-      },
-      "load_frequency": {
-        "name": "Load frequency"
       },
       "pv1_power": {
         "name": "PV1 power"
@@ -127,6 +100,78 @@
       },
       "pv2_current": {
         "name": "PV2 current"
+      },
+      "grid_voltage_l1": {
+        "name": "Grid L1 voltage"
+      },
+      "grid_voltage_l2": {
+        "name": "Grid L2 voltage"
+      },
+      "grid_voltage": {
+        "name": "Grid voltage"
+      },
+      "inverter_voltage_l1": {
+        "name": "Inverter L1 voltage"
+      },
+      "inverter_voltage_l2": {
+        "name": "Inverter L2 voltage"
+      },
+      "inverter_voltage": {
+        "name": "Inverter voltage"
+      },
+      "grid_power_l1": {
+        "name": "Grid internal L1 power"
+      },
+      "grid_power_l2": {
+        "name": "Grid internal L2 power"
+      },
+      "grid_power": {
+        "name": "Grid power"
+      },
+      "grid_ct_power_l1": {
+        "name": "Grid CT L1 power"
+      },
+      "grid_ct_power_l2": {
+        "name": "Grid CT L2 power"
+      },
+      "grid_ct_power": {
+        "name": "Grid CT power"
+      },
+      "pv3_power": {
+        "name": "PV3 power"
+      },
+      "pv3_voltage": {
+        "name": "PV3 voltage"
+      },
+      "pv3_current": {
+        "name": "PV3 current"
+      },
+      "pv_power": {
+        "name": "PV power"
+      },
+      "battery_charge_power": {
+        "name": "Battery charge power"
+      },
+      "battery_discharge_power": {
+        "name": "Battery discharge power"
+      },
+      "last_report": {
+        "name": "Last report"
+      },
+      "dc_transformer_temperature": {
+        "name": "DC transformer temperature"
+      },
+      "radiator_temperature": {
+        "name": "Radiator temperature"
+      },
+      "inverter_current": {
+        "name": "Inverter current"
+      },
+      "load_power": {
+        "name": "Load power"
+      },
+      "load_frequency": {
+        "name": "Load frequency"
       },
       "total_battery_charge": {
         "name": "Total battery charge"
@@ -164,42 +209,89 @@
       "day_pv_energy": {
         "name": "Day PV energy"
       },
-      "pv_power": {
-        "name": "PV power"
+      "rated_power": {
+        "name": "Rated power"
       },
-      "grid_voltage_l1": {
-        "name": "Grid L1 voltage"
+      "battery_capacity": {
+        "name": "Battery capacity"
       },
-      "grid_voltage_l2": {
-        "name": "Grid L2 voltage"
+      "battery_max_charge_current": {
+        "name": "Battery max charge current"
       },
-      "inverter_voltage_l1": {
-        "name": "Inverter L1 voltage"
+      "battery_max_discharge_current": {
+        "name": "Battery max discharge current"
       },
-      "inverter_voltage_l2": {
-        "name": "Inverter L2 voltage"
+      "battery_shutdown_capacity": {
+        "name": "Battery shutdown capacity"
       },
-      "grid_power_l1": {
-        "name": "Grid internal L1 power"
+      "battery_restart_capacity": {
+        "name": "Battery restart capacity"
       },
-      "grid_power_l2": {
-        "name": "Grid internal L2 power"
+      "battery_low_capacity": {
+        "name": "Battery low capacity"
       },
-      "grid_ct_power_l1": {
-        "name": "Grid CT L1 power"
+      "grid_charge_current": {
+        "name": "Grid charge current"
       },
-      "grid_ct_power_l2": {
-        "name": "Grid CT L2 power"
+      "max_sell_power": {
+        "name": "Max sell power"
       },
-      "pv3_voltage": {
-        "name": "PV3 voltage"
+      "battery_charging_voltage": {
+        "name": "Battery charging voltage"
       },
-      "pv3_current": {
-        "name": "PV3 current"
+      "battery_charge_limit_current": {
+        "name": "Battery charge limit current"
       },
-      "pv3_power": {
-        "name": "PV3 power"
+      "battery_discharge_limit_current": {
+        "name": "Battery discharge limit current"
+      },
+      "grid_import_power": {
+        "name": "Grid import power"
+      },
+      "grid_export_power": {
+        "name": "Grid export power"
+      },
+      "inverter_time": {
+        "name": "Inverter time"
+      },
+      "overall_state": {
+        "name": "Overall state"
+      },
+      "fault": {
+        "name": "Fault"
+      },
+      "timer": {
+        "name": "Timer"
+      },
+      "load_limit": {
+        "name": "Load limit"
+      },
+      "grid_current": {
+        "name": "Grid current"
       }
+    },
+    "binary_sensor": {
+      "grid_connected": {
+        "name": "Grid connected"
+      },
+      "grid_charge_enabled": {
+        "name": "Grid charge enabled"
+      },
+      "priority_load": {
+        "name": "Priority load"
+      },
+      "solar_export": {
+        "name": "Solar export"
+      },
+      "use_timer": {
+        "name": "Use timer"
+      }
+    }
+  },
+  "issues": {
+    "wrong_inverter": {
+      "title": "A different inverter answered for {name}",
+      "description": "Check the logger address. Use Reconfigure to reconnect the original inverter. If you replaced the inverter, add it as a new device to keep its history separate."
     }
   }
 }

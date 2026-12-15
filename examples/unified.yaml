@@ -5,7 +5,7 @@ views:
   max_columns: 2
   badges:
   - type: entity
-    entity: binary_sensor.sunsynk_grid_connected
+    entity: binary_sensor.sunsynk_e_linter_direct_grid_connected
     name: Grid
     show_name: true
     show_state: true
@@ -49,28 +49,28 @@ views:
       icon: mdi:transmission-tower
       badges: []
     - type: tile
-      entity: sensor.sunsynk_pv_power
+      entity: sensor.sunsynk_e_linter_direct_pv_power
       name: Solar
       icon: mdi:solar-power
       color: amber
       grid_options:
         columns: 6
     - type: tile
-      entity: sensor.sunsynk_load_power
+      entity: sensor.sunsynk_e_linter_direct_load_power
       name: House
       icon: mdi:home-lightning-bolt
       color: blue
       grid_options:
         columns: 6
     - type: tile
-      entity: sensor.sunsynk_grid_import_power
+      entity: sensor.sunsynk_e_linter_direct_grid_import_power
       name: Grid import
       icon: mdi:transmission-tower-import
       color: deep-orange
       grid_options:
         columns: 6
     - type: tile
-      entity: sensor.sunsynk_grid_export_power
+      entity: sensor.sunsynk_e_linter_direct_grid_export_power
       name: Grid export
       icon: mdi:transmission-tower-export
       color: teal
@@ -84,9 +84,9 @@ views:
       stat_types:
       - mean
       entities:
-      - entity: sensor.sunsynk_pv_power
+      - entity: sensor.sunsynk_e_linter_direct_pv_power
         name: Solar
-      - entity: sensor.sunsynk_load_power
+      - entity: sensor.sunsynk_e_linter_direct_load_power
         name: House
       grid_options:
         columns: 12

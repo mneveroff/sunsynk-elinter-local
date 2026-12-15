@@ -1,0 +1,16 @@
+"""Return poll health without addresses, identifiers or household readings."""
+
+
+async def async_get_config_entry_diagnostics(hass, entry):
+    coordinator = entry.runtime_data
+    return {
+        "profile": entry.data["model"],
+        "interval": coordinator.interval,
+        "last_poll_ok": coordinator.last_update_success,
+        "backoff_seconds": coordinator.update_interval.total_seconds(),
+        "retries": coordinator.client.retries,
+        "unsupported_blocks": sorted(coordinator.client.unsupported),
+        "missing_fields": sorted(
+            k for k, v in (coordinator.data or {}).items() if v is None
+        ),
+    }
