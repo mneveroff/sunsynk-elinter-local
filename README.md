@@ -1,8 +1,12 @@
 # Sunsynk in Home Assistant without Modbus using E-Linter
 
+[![HA apps release](https://img.shields.io/github/v/release/mneveroff/home-assistant-apps?include_prereleases&label=HA%20apps)](https://github.com/mneveroff/home-assistant-apps/releases)
+[![App image builds](https://img.shields.io/github/actions/workflow/status/mneveroff/home-assistant-apps/images.yml?event=push&label=app%20images)](https://github.com/mneveroff/home-assistant-apps/actions/workflows/images.yml)
+[![MIT licence](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
+
 See solar production, household demand, grid use and battery charging in Home Assistant. Connect your E-Linter logger over Ethernet or Wi-Fi. No Modbus adapter or extra inverter wiring is needed.
 
-[Install in Home Assistant](#installation) · [Compatibility](#logger-and-inverter-compatibility) · [Dashboard YAML](examples/dashboard.yaml) · [Standalone Docker](#standalone-docker)
+[Install in Home Assistant](#installation) · [Compatibility](#logger-and-inverter-compatibility) · [Dashboard YAML](examples/dashboard.yaml) · [Standalone Docker](#standalone-docker) · [HA Community](https://community.home-assistant.io/t/1039837)
 
 ![E-Linter readings alone, with solar and house power, grid import and export, battery readings and daily charts](docs/inverter.png)
 
@@ -68,6 +72,17 @@ Use one inverter per MQTT broker.
 
 If you're testing another pairing, compare the charge level, power direction and an energy counter against the inverter display.
 [Report your results](#reporting-another-model) even if only one feed works.
+
+## Community reports
+
+| Inverter and logger | Connection | Result | Report |
+| --- | --- | --- | --- |
+| No independent reports yet | | | |
+
+[Report your setup](https://github.com/mneveroff/sunsynk-elinter-local/issues/new?template=compatibility.yml) · [Browse all reports](https://github.com/mneveroff/sunsynk-elinter-local/issues?q=is%3Aissue%20label%3Acompatibility) · [Discuss on the HA forum](https://community.home-assistant.io/t/1039837)
+
+I’ll add results here after checking the hardware details.
+A report applies to the model and connection tested.
 
 ## Add individual battery packs
 
@@ -222,7 +237,7 @@ The reader no longer sends monitoring webhooks.
 
 ## Reporting another model
 
-Please open an issue with the inverter model, phase configuration, logger make and model, Ethernet or Wi-Fi, and firmware versions if known.
+[Open the compatibility form](https://github.com/mneveroff/sunsynk-elinter-local/issues/new?template=compatibility.yml) with the inverter model, phase configuration, logger make and model, Ethernet or Wi-Fi, and firmware versions if known.
 Include which of the real-time and settings topics updated and which readings you compared with the display.
 If only one feed works, say which one.
 Omit serials, registration keys, QR codes, raw frames, full logs and personal network details.

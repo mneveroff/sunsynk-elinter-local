@@ -1,0 +1,65 @@
+name: Hardware compatibility report
+description: Share a working setup, missing readings or an unsuccessful test.
+title: '[Compatibility] '
+labels:
+- compatibility
+body:
+- type: markdown
+  attributes:
+    value: Working, partial and unsuccessful tests all help. This report is public. Leave out serial numbers, device names, network addresses, QR codes, passwords, screenshots and raw
+      logs.
+- type: input
+  id: model
+  attributes:
+    label: Inverter brand and model
+    description: Include the phase count.
+  validations:
+    required: true
+- type: input
+  id: logger
+  attributes:
+    label: Logger make and model
+    description: Include whether it has an Ethernet socket.
+  validations:
+    required: true
+- type: dropdown
+  id: link
+  attributes:
+    label: Connection used
+    options:
+    - Ethernet
+    - Wi-Fi on a dual-interface logger
+    - Wi-Fi-only stick
+    - Other or unsure
+  validations:
+    required: true
+- type: input
+  id: firmware
+  attributes:
+    label: Firmware versions
+  validations:
+    required: false
+- type: input
+  id: version
+  attributes:
+    label: Installation method and version
+    description: Include the HA app version or the standalone reader version or commit.
+  validations:
+    required: true
+- type: dropdown
+  id: result
+  attributes:
+    label: Result
+    options:
+    - Working
+    - Partly working
+    - No readings
+  validations:
+    required: true
+- type: textarea
+  id: observations
+  attributes:
+    label: What did you see?
+    description: Which feeds updated, measurements, settings or both? Which readings matched the inverter display?
+  validations:
+    required: true
