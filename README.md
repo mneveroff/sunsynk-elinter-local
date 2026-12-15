@@ -89,6 +89,9 @@ A report applies to the model and connection tested.
 
 ## Add individual battery packs
 
+For a compact view, the [Battery Stack Card](https://github.com/mneveroff/battery-stack-card) uses pack sensors from a separate battery reader.
+E-Linter alone provides inverter readings only.
+
 ![Unified dashboard combining E-Linter power flow with charge, temperature and cell spread for each of four packs](docs/unified.png)
 
 [Unified dashboard YAML](examples/unified.yaml) · [All four demo views](https://github.com/mneveroff/home-assistant-apps/tree/main/examples/demo)
