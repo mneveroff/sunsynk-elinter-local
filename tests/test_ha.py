@@ -14,6 +14,7 @@ from homeassistant.helpers import issue_registry as ir
 from custom_components.elinter_direct.api import (
     CannotConnect,
     ElinterClient,
+    InvalidEnvelope,
     WrongInverter,
 )
 from custom_components.elinter_direct.const import DOMAIN, SOLARK, SUNSYNK
@@ -101,7 +102,20 @@ class Setup(unittest.IsolatedAsyncioTestCase):
                             )
                         )
                         self.assertEqual(coordinator.update_interval.total_seconds(), 5)
-                        for delay in (30, 60, 120, 240, 300, 300):
+                        snap.side_effect = InvalidEnvelope("logger not ready")
+                        await coordinator.async_refresh()
+                        self.assertEqual(
+                            coordinator.update_interval.total_seconds(), 15
+                        )
+                        self.assertFalse(coordinator.last_update_success)
+                        snap.side_effect = None
+                        await coordinator.async_refresh()
+                        self.assertTrue(coordinator.last_update_success)
+                        self.assertEqual(
+                            coordinator.update_interval.total_seconds(), 30
+                        )
+                        snap.side_effect = CannotConnect("extended outage")
+                        for delay in (5, 15, 30, 60, 120, 240, 300, 300):
                             await coordinator.async_refresh()
                             self.assertEqual(
                                 coordinator.update_interval.total_seconds(), delay
@@ -123,8 +137,8 @@ class Setup(unittest.IsolatedAsyncioTestCase):
                             coordinator.update_interval.total_seconds(), 30
                         )
                         self.assertIsNone(registry.async_get_issue(DOMAIN, issue_id))
-                        self.assertEqual(coordinator.failed_polls, 8)
-                        self.assertEqual(coordinator.successful_polls, 2)
+                        self.assertEqual(coordinator.failed_polls, 11)
+                        self.assertEqual(coordinator.successful_polls, 3)
                         options = await hass.config_entries.options.async_init(
                             entry.entry_id
                         )

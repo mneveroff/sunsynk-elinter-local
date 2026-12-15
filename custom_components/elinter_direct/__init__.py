@@ -19,6 +19,7 @@ from .protocol import ProtocolError
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 PLATFORMS = [Platform.SENSOR, Platform.BINARY_SENSOR]
+RECOVERY_DELAYS = (5, 15)
 
 
 class InverterCoordinator(DataUpdateCoordinator):
@@ -63,12 +64,13 @@ class InverterCoordinator(DataUpdateCoordinator):
                     translation_key="wrong_inverter",
                     translation_placeholders={"name": self.config_entry.title},
                 )
-            self.failures = min(self.failures + 1, 7)
-            self.update_interval = timedelta(
-                seconds=5
-                if self.failures == 1
-                else min(300, self.interval * 2 ** (self.failures - 2))
-            )
+            if self.failures < len(RECOVERY_DELAYS):
+                delay = RECOVERY_DELAYS[self.failures]
+            else:
+                exponent = min(5, self.failures - len(RECOVERY_DELAYS))
+                delay = min(300, self.interval * 2**exponent)
+            self.failures += 1
+            self.update_interval = timedelta(seconds=delay)
             raise UpdateFailed(str(err) or "Logger read timed out") from err
         self.successful_polls += 1
         ir.async_delete_issue(self.hass, DOMAIN, issue_id)

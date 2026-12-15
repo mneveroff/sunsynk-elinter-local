@@ -40,7 +40,8 @@ If a request times out or the logger sends an invalid HTTP payload, Direct retri
 Each group gets its own retries within the same deadline.
 A bad frame or changed identity ends the poll.
 After a failed poll, entities become unavailable and Direct tries a fresh poll after five seconds.
-If that fails, Direct waits the configured interval and then doubles it on each further failure, up to five minutes.
+If the next poll also fails, Direct waits 15 seconds before trying again.
+Further failures use the configured interval, then double it on each failure up to five minutes.
 Diagnostics count successful polls, failed polls and individual retries since the integration loaded.
 If another inverter answers, Home Assistant also raises a repair notice.
 A complete poll restores the normal delay.
