@@ -1,12 +1,17 @@
 # E-Linter Direct for Home Assistant
 
+[![E-Linter Direct release](https://img.shields.io/github/v/release/mneveroff/sunsynk-elinter-local?label=release)](https://github.com/mneveroff/sunsynk-elinter-local/releases)
+[![Integration validation](https://img.shields.io/github/actions/workflow/status/mneveroff/sunsynk-elinter-local/validate.yml?branch=main&event=push&label=validation)](https://github.com/mneveroff/sunsynk-elinter-local/actions/workflows/validate.yml)
+[![MIT licence](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
+[![Sponsor on GitHub](https://img.shields.io/badge/Sponsor-mneveroff-ea4aaa)](https://github.com/sponsors/mneveroff)
+
 See solar generation, house demand, grid use and battery charge through the E-Linter logger on your Sunsynk inverter.
 Home Assistant reads it over your local network.
 You need no extra Modbus adapter, DNS changes or MQTT broker.
 
 [![Open E-Linter Direct in Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=mneveroff&repository=sunsynk-elinter-local&category=integration)
 
-[Installation](#installation) · [Switch from MQTT](docs/migration.md) · [Compatibility](#compatibility) · [Sponsor](https://github.com/sponsors/mneveroff)
+[Installation guide](#installation) · [Compatibility](#compatibility) · [Dashboard YAML](examples/dashboard.yaml) · [Switch from MQTT](docs/migration.md) · [HA Community](https://community.home-assistant.io/t/1039837)
 
 ![Home Assistant showing live inverter readings, solar and demand, battery power and fault status](docs/inverter.png)
 
