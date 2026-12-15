@@ -11,7 +11,7 @@ If you need a broker, install **Mosquitto broker** from **Settings → Apps → 
 [![Add the app repository to Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fmneveroff%2Fhome-assistant-apps)
 
 1. Click the button and confirm **Add**. To add it manually, open **Settings → Apps → Install app → ⋮ → Repositories**, paste `https://github.com/mneveroff/home-assistant-apps` and select **Add**.
-2. Return to **Settings → Apps → Install app** and search for **E-Linter Local for Sunsynk** under **Home Assistant Apps**.
+2. Return to **Settings → Apps → Install app** and search for **E-Linter Local for Sunsynk** under **Apps by @mneveroff**.
 
 ## 2. Install the app
 
