@@ -38,12 +38,16 @@ The default delay between polls is 30 seconds.
 Each poll has a 40 second deadline.
 If a request times out or the logger sends an invalid HTTP payload, Direct retries that register group twice, waiting one second and then three seconds.
 When the logger explicitly replies `busy`, Direct waits five seconds before the first retry and ten seconds before the second.
-Each group gets its own retries within the same deadline.
+If the last attempt for a group returns `busy`, Direct discards the partial readings and waits five seconds.
+It then checks the inverter identity and reads all groups again, once, within the original 40-second deadline.
+During that time Home Assistant keeps the last complete readings.
+Check Last report to see when they were collected.
 A bad frame or changed identity ends the poll.
 After a failed poll, entities become unavailable and Direct tries a fresh poll after five seconds.
 If the next poll also fails, Direct waits 15 seconds before trying again.
 Further failures use the configured interval, then double it on each failure up to five minutes.
 Diagnostics count successful polls, failed polls, busy responses and individual retries since the integration loaded.
+`busy_recoveries` counts complete polls that succeeded after this restart.
 If another inverter answers, Home Assistant also raises a repair notice.
 A complete poll restores the normal delay.
 If firmware explicitly rejects an optional register group as an illegal address, its readings stay unknown until reload.

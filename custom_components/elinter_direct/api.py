@@ -85,6 +85,7 @@ class ElinterClient:
         self.unsupported = set()
         self.retries = 0
         self.busy_responses = 0
+        self.busy_recoveries = 0
         self.url = f"http://{self.host}:{port}/fdbg.cgi"
         self._lock = asyncio.Lock()
 
@@ -130,34 +131,44 @@ class ElinterClient:
     async def snapshot(self, expected_id: str | None = None):
         """Only return complete readings from the paired inverter."""
         async with asyncio.timeout(POLL_TIMEOUT), self._lock:
-            profile = PROFILES[self.model]
-            identity = (
-                await self._read_block(0, 8)
-                if self.model == SUNSYNK
-                else await self._read_block(3, 5)
-            )
-            if self.model == SUNSYNK and identity[0] not in (3, 0x103):
-                raise ProtocolError("Unexpected inverter type")
-            serial = struct.pack(">5H", *identity[-5:]).strip(b"\x00 ")
-            if not serial.isalnum() or len(serial) < 5 or len(set(serial)) < 2:
-                raise ProtocolError("Invalid inverter identity")
-            unique_id = sha256(serial).hexdigest()
-            if expected_id is not None and unique_id != expected_id:
-                raise WrongInverter("The inverter at this address has changed")
-            registers = {}
-            for start, count in profile.ranges + profile.extras:
-                if start in self.unsupported:
-                    continue
-                try:
-                    words = await self._read_block(start, count)
-                except UnsupportedRange:
-                    if (start, count) not in profile.extras:
-                        raise
-                    self.unsupported.add(start)
-                    continue
-                registers.update(enumerate(words, start))
-            if self.model != SUNSYNK and registers[150] > 1800 and registers[151] < 500:
-                raise ProtocolError("Expected a split-phase inverter")
-            values = profile.decode(registers)
-            values["last_report"] = datetime.now(UTC)
-            return unique_id, values
+            try:
+                return await self._snapshot_once(expected_id)
+            except LoggerBusy:
+                # Start over so readings from before and after a busy period never mix.
+                await asyncio.sleep(5)
+            result = await self._snapshot_once(expected_id)
+            self.busy_recoveries += 1
+            return result
+
+    async def _snapshot_once(self, expected_id: str | None):
+        profile = PROFILES[self.model]
+        identity = (
+            await self._read_block(0, 8)
+            if self.model == SUNSYNK
+            else await self._read_block(3, 5)
+        )
+        if self.model == SUNSYNK and identity[0] not in (3, 0x103):
+            raise ProtocolError("Unexpected inverter type")
+        serial = struct.pack(">5H", *identity[-5:]).strip(b"\x00 ")
+        if not serial.isalnum() or len(serial) < 5 or len(set(serial)) < 2:
+            raise ProtocolError("Invalid inverter identity")
+        unique_id = sha256(serial).hexdigest()
+        if expected_id is not None and unique_id != expected_id:
+            raise WrongInverter("The inverter at this address has changed")
+        registers = {}
+        for start, count in profile.ranges + profile.extras:
+            if start in self.unsupported:
+                continue
+            try:
+                words = await self._read_block(start, count)
+            except UnsupportedRange:
+                if (start, count) not in profile.extras:
+                    raise
+                self.unsupported.add(start)
+                continue
+            registers.update(enumerate(words, start))
+        if self.model != SUNSYNK and registers[150] > 1800 and registers[151] < 500:
+            raise ProtocolError("Expected a split-phase inverter")
+        values = profile.decode(registers)
+        values["last_report"] = datetime.now(UTC)
+        return unique_id, values

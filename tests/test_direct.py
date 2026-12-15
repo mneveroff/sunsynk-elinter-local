@@ -391,3 +391,85 @@ class Connection(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(elapsed, 15)
         self.assertEqual(session.post.call_count, 3)
         self.assertEqual(client.busy_responses, 2)
+
+    async def test_busy_restart_discards_partial_snapshot(self):
+        from unittest.mock import patch
+
+        from custom_components.elinter_direct.api import CannotConnect, LoggerBusy
+
+        for errors in (
+            [LoggerBusy(), LoggerBusy(), LoggerBusy()],
+            [CannotConnect(), CannotConnect(), LoggerBusy()],
+        ):
+            client = ElinterClient(None, "192.0.2.1")
+            identities = 0
+
+            async def read(start, count, errors=errors):
+                nonlocal identities
+                if start == 0:
+                    identities += 1
+                    return [3, 0, 0, *struct.unpack(">5H", b"TESTABC123")]
+                if start == 230 and errors:
+                    raise errors.pop(0)
+                return [identities] * count
+
+            client._read = read
+            with patch("custom_components.elinter_direct.api.asyncio.sleep") as wait:
+                _, values = await client.snapshot()
+            self.assertEqual(wait.await_args_list[-1].args, (5,))
+            self.assertEqual(identities, 2)
+            self.assertEqual(values["battery_soc"], 2)
+            self.assertEqual(client.busy_recoveries, 1)
+
+    async def test_persistent_busy_stops_after_one_restart(self):
+        from unittest.mock import patch
+
+        from custom_components.elinter_direct.api import LoggerBusy
+
+        client = ElinterClient(None, "192.0.2.1")
+        client._read = AsyncMock(side_effect=LoggerBusy())
+        with (
+            patch("custom_components.elinter_direct.api.asyncio.sleep"),
+            self.assertRaises(LoggerBusy),
+        ):
+            await client.snapshot()
+        self.assertEqual(client._read.await_count, 6)
+        self.assertEqual(client.busy_recoveries, 0)
+
+    async def test_busy_restart_rechecks_paired_identity(self):
+        from hashlib import sha256
+        from unittest.mock import patch
+
+        from custom_components.elinter_direct.api import LoggerBusy
+
+        client = ElinterClient(None, "192.0.2.1")
+        client._read = AsyncMock(
+            side_effect=[
+                [3, 0, 0, *struct.unpack(">5H", b"TESTABC123")],
+                LoggerBusy(),
+                LoggerBusy(),
+                LoggerBusy(),
+                [3, 0, 0, *struct.unpack(">5H", b"OTHER12345")],
+            ]
+        )
+        with (
+            patch("custom_components.elinter_direct.api.asyncio.sleep"),
+            self.assertRaises(WrongInverter),
+        ):
+            await client.snapshot(sha256(b"TESTABC123").hexdigest())
+        self.assertEqual(client.busy_recoveries, 0)
+
+    async def test_busy_pause_obeys_original_deadline(self):
+        from unittest.mock import patch
+
+        from custom_components.elinter_direct.api import LoggerBusy
+
+        client = ElinterClient(None, "192.0.2.1")
+        client._read_block = AsyncMock(side_effect=LoggerBusy())
+        with (
+            patch("custom_components.elinter_direct.api.POLL_TIMEOUT", 0.01),
+            self.assertRaises(TimeoutError),
+        ):
+            await client.snapshot()
+        self.assertFalse(client._lock.locked())
+        self.assertEqual(client._read_block.await_count, 1)
