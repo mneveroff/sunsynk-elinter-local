@@ -1,17 +1,36 @@
-# elinter-local
+# E-Linter Local
 
-[Home Assistant installation screenshots](docs/install/README.md)
+See solar production, household demand, grid flow and battery charging in Home Assistant using the inverter's E-Linter logger.
 
-A local stand-in for the Sunsynk cloud that the **E-Linter** data logger reports to.
-It answers the logger the way the cloud does, decodes the inverter data the logger sends, and publishes it to Home Assistant over MQTT with discovery.
-The logger can then be cut off from the internet completely.
+![E-Linter readings alone, with solar and house power, grid import and export, battery readings and daily charts](docs/inverter.png)
+
+[Inverter dashboard YAML](examples/dashboard.yaml) · [Installation screenshots](docs/install/README.md)
+
+The logger sends its reports to this local service, which publishes sensors through MQTT discovery.
+The inverter dashboard needs no separate battery reader or Modbus adapter.
+
+## Add individual battery packs
+
+![Unified dashboard combining E-Linter power flow with charge, temperature and cell spread for each of four packs](docs/unified.png)
+
+[Unified dashboard YAML](examples/unified.yaml) · [All four demo views](https://github.com/mneveroff/home-assistant-apps/tree/main/examples/demo)
+
+E-Linter supplies the solar, house and grid readings.
+Choose one Seplos reader for the battery stack and individual packs.
+
+- **[Seplos USB](https://github.com/mneveroff/seplos-v3-passive-mqtt)** listens to the existing RS485 link between packs through one USB cable.
+  This is the battery source shown above.
+- **[Seplos Bluetooth](https://github.com/mneveroff/seplos-v3-ble)** reads the stack wirelessly.
+  Use its Home Assistant app in primary mode for the same battery entity IDs.
+
+Only one reader should publish the primary battery entities at a time.
+
+## Logger setup
 
 **Tested with one Sunsynk SYNK-5K-SG04LP1, an E-Linter Ethernet logger and one active PV string.**
 The current decoder matched the previous implementation on [434 recorded reports](docs/decoder.md).
 
 [Check compatibility](#logger-and-inverter-compatibility) · [Set up the service](#setup) · [See MQTT messages and a Home Assistant timer example](examples/README.md)
-
-![Home Assistant showing solar production, house demand, grid import and battery charging](docs/inverter.png)
 
 ## Logger and inverter compatibility
 

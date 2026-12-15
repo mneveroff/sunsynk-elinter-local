@@ -1,0 +1,435 @@
+views:
+- title: Unified
+  path: unified
+  type: sections
+  max_columns: 2
+  badges:
+  - type: entity
+    entity: binary_sensor.sunsynk_grid_connected
+    name: Grid
+    show_name: true
+    show_state: true
+    show_icon: true
+  - type: entity
+    entity: sensor.battery_packs_online
+    name: Online
+    show_name: true
+    show_state: true
+    show_icon: true
+    icon: mdi:battery-check
+    color: teal
+  - type: entity
+    entity: binary_sensor.battery_problem
+    name: Stack
+    show_name: true
+    show_state: true
+    show_icon: true
+  - type: entity
+    entity: sensor.battery_soc
+    name: Charge
+    show_name: true
+    show_state: true
+    show_icon: true
+    icon: mdi:battery
+    color: teal
+  - type: entity
+    entity: sensor.battery_available_kwh
+    name: Available
+    show_name: true
+    show_state: true
+    show_icon: true
+    icon: mdi:battery-arrow-down-outline
+    color: blue
+  sections:
+  - type: grid
+    cards:
+    - type: heading
+      heading: Solar and home
+      heading_style: title
+      icon: mdi:transmission-tower
+      badges: []
+    - type: tile
+      entity: sensor.sunsynk_pv_power
+      name: Solar
+      icon: mdi:solar-power
+      color: amber
+      grid_options:
+        columns: 6
+    - type: tile
+      entity: sensor.sunsynk_load_power
+      name: House
+      icon: mdi:home-lightning-bolt
+      color: blue
+      grid_options:
+        columns: 6
+    - type: tile
+      entity: sensor.sunsynk_grid_import_power
+      name: Grid import
+      icon: mdi:transmission-tower-import
+      color: deep-orange
+      grid_options:
+        columns: 6
+    - type: tile
+      entity: sensor.sunsynk_grid_export_power
+      name: Grid export
+      icon: mdi:transmission-tower-export
+      color: teal
+      grid_options:
+        columns: 6
+    - type: statistics-graph
+      title: Solar and demand
+      chart_type: line
+      days_to_show: 1
+      period: 5minute
+      stat_types:
+      - mean
+      entities:
+      - entity: sensor.sunsynk_pv_power
+        name: Solar
+      - entity: sensor.sunsynk_load_power
+        name: House
+      grid_options:
+        columns: 12
+        rows: 5
+  - type: grid
+    cards:
+    - type: heading
+      heading: Battery stack
+      heading_style: title
+      icon: mdi:battery-outline
+      badges: []
+    - type: tile
+      entity: sensor.battery_charge_power
+      name: Charging
+      icon: mdi:battery-plus-outline
+      color: teal
+      grid_options:
+        columns: 6
+    - type: tile
+      entity: sensor.battery_discharge_power
+      name: Discharging
+      icon: mdi:battery-minus-outline
+      color: purple
+      grid_options:
+        columns: 6
+    - type: tile
+      entity: sensor.battery_voltage
+      name: Voltage
+      icon: mdi:sine-wave
+      color: blue
+      grid_options:
+        columns: 6
+    - type: tile
+      entity: sensor.battery_cell_delta_max_mv
+      name: Worst spread
+      icon: mdi:arrow-expand-vertical
+      color: purple
+      grid_options:
+        columns: 6
+    - type: statistics-graph
+      title: Charge by pack
+      chart_type: line
+      days_to_show: 1
+      period: 5minute
+      stat_types:
+      - mean
+      entities:
+      - entity: sensor.battery_pack1_soc
+        name: Pack 1
+      - entity: sensor.battery_pack2_soc
+        name: Pack 2
+      - entity: sensor.battery_pack3_soc
+        name: Pack 3
+      - entity: sensor.battery_pack4_soc
+        name: Pack 4
+      grid_options:
+        columns: 12
+        rows: 5
+  - type: grid
+    cards:
+    - type: heading
+      heading: Pack 1
+      heading_style: title
+      icon: mdi:battery-outline
+      badges:
+      - type: entity
+        entity: sensor.battery_pack1_state
+        show_state: true
+        show_icon: true
+      - type: entity
+        entity: binary_sensor.battery_pack1_problem
+        show_state: true
+        show_icon: true
+    - type: tile
+      entity: sensor.battery_pack1_soc
+      name: State of charge
+      icon: mdi:battery
+      color: teal
+      grid_options:
+        columns: 12
+      features:
+      - type: bar-gauge
+        min: 0
+        max: 100
+      features_position: bottom
+    - type: tile
+      entity: sensor.battery_pack1_power
+      name: Power
+      icon: mdi:lightning-bolt
+      color: amber
+      grid_options:
+        columns: 6
+    - type: tile
+      entity: sensor.battery_pack1_temp_max
+      name: Hottest cell
+      icon: mdi:thermometer
+      color: deep-orange
+      grid_options:
+        columns: 6
+    - type: tile
+      entity: sensor.battery_pack1_cell_delta_mv
+      name: Cell spread
+      icon: mdi:arrow-expand-vertical
+      color: blue
+      grid_options:
+        columns: 6
+    - type: tile
+      entity: binary_sensor.battery_pack1_balancing
+      name: Balancing
+      icon: mdi:scale-balance
+      color: purple
+      grid_options:
+        columns: 6
+    - type: tile
+      entity: sensor.battery_pack1_alarm_text
+      name: BMS alarms
+      icon: mdi:alert-outline
+      color: red
+      grid_options:
+        columns: 12
+      visibility:
+      - condition: state
+        entity: sensor.battery_pack1_alarm_text
+        state_not: none
+  - type: grid
+    cards:
+    - type: heading
+      heading: Pack 2
+      heading_style: title
+      icon: mdi:battery-outline
+      badges:
+      - type: entity
+        entity: sensor.battery_pack2_state
+        show_state: true
+        show_icon: true
+      - type: entity
+        entity: binary_sensor.battery_pack2_problem
+        show_state: true
+        show_icon: true
+    - type: tile
+      entity: sensor.battery_pack2_soc
+      name: State of charge
+      icon: mdi:battery
+      color: teal
+      grid_options:
+        columns: 12
+      features:
+      - type: bar-gauge
+        min: 0
+        max: 100
+      features_position: bottom
+    - type: tile
+      entity: sensor.battery_pack2_power
+      name: Power
+      icon: mdi:lightning-bolt
+      color: amber
+      grid_options:
+        columns: 6
+    - type: tile
+      entity: sensor.battery_pack2_temp_max
+      name: Hottest cell
+      icon: mdi:thermometer
+      color: deep-orange
+      grid_options:
+        columns: 6
+    - type: tile
+      entity: sensor.battery_pack2_cell_delta_mv
+      name: Cell spread
+      icon: mdi:arrow-expand-vertical
+      color: blue
+      grid_options:
+        columns: 6
+    - type: tile
+      entity: binary_sensor.battery_pack2_balancing
+      name: Balancing
+      icon: mdi:scale-balance
+      color: purple
+      grid_options:
+        columns: 6
+    - type: tile
+      entity: sensor.battery_pack2_alarm_text
+      name: BMS alarms
+      icon: mdi:alert-outline
+      color: red
+      grid_options:
+        columns: 12
+      visibility:
+      - condition: state
+        entity: sensor.battery_pack2_alarm_text
+        state_not: none
+  - type: grid
+    cards:
+    - type: heading
+      heading: Pack 3
+      heading_style: title
+      icon: mdi:battery-outline
+      badges:
+      - type: entity
+        entity: sensor.battery_pack3_state
+        show_state: true
+        show_icon: true
+      - type: entity
+        entity: binary_sensor.battery_pack3_problem
+        show_state: true
+        show_icon: true
+    - type: tile
+      entity: sensor.battery_pack3_soc
+      name: State of charge
+      icon: mdi:battery
+      color: teal
+      grid_options:
+        columns: 12
+      features:
+      - type: bar-gauge
+        min: 0
+        max: 100
+      features_position: bottom
+    - type: tile
+      entity: sensor.battery_pack3_power
+      name: Power
+      icon: mdi:lightning-bolt
+      color: amber
+      grid_options:
+        columns: 6
+    - type: tile
+      entity: sensor.battery_pack3_temp_max
+      name: Hottest cell
+      icon: mdi:thermometer
+      color: deep-orange
+      grid_options:
+        columns: 6
+    - type: tile
+      entity: sensor.battery_pack3_cell_delta_mv
+      name: Cell spread
+      icon: mdi:arrow-expand-vertical
+      color: blue
+      grid_options:
+        columns: 6
+    - type: tile
+      entity: binary_sensor.battery_pack3_balancing
+      name: Balancing
+      icon: mdi:scale-balance
+      color: purple
+      grid_options:
+        columns: 6
+    - type: tile
+      entity: sensor.battery_pack3_alarm_text
+      name: BMS alarms
+      icon: mdi:alert-outline
+      color: red
+      grid_options:
+        columns: 12
+      visibility:
+      - condition: state
+        entity: sensor.battery_pack3_alarm_text
+        state_not: none
+  - type: grid
+    cards:
+    - type: heading
+      heading: Pack 4
+      heading_style: title
+      icon: mdi:battery-outline
+      badges:
+      - type: entity
+        entity: sensor.battery_pack4_state
+        show_state: true
+        show_icon: true
+      - type: entity
+        entity: binary_sensor.battery_pack4_problem
+        show_state: true
+        show_icon: true
+    - type: tile
+      entity: sensor.battery_pack4_soc
+      name: State of charge
+      icon: mdi:battery
+      color: teal
+      grid_options:
+        columns: 12
+      features:
+      - type: bar-gauge
+        min: 0
+        max: 100
+      features_position: bottom
+    - type: tile
+      entity: sensor.battery_pack4_power
+      name: Power
+      icon: mdi:lightning-bolt
+      color: amber
+      grid_options:
+        columns: 6
+    - type: tile
+      entity: sensor.battery_pack4_temp_max
+      name: Hottest cell
+      icon: mdi:thermometer
+      color: deep-orange
+      grid_options:
+        columns: 6
+    - type: tile
+      entity: sensor.battery_pack4_cell_delta_mv
+      name: Cell spread
+      icon: mdi:arrow-expand-vertical
+      color: blue
+      grid_options:
+        columns: 6
+    - type: tile
+      entity: binary_sensor.battery_pack4_balancing
+      name: Balancing
+      icon: mdi:scale-balance
+      color: purple
+      grid_options:
+        columns: 6
+    - type: tile
+      entity: sensor.battery_pack4_alarm_text
+      name: BMS alarms
+      icon: mdi:alert-outline
+      color: red
+      grid_options:
+        columns: 12
+      visibility:
+      - condition: state
+        entity: sensor.battery_pack4_alarm_text
+        state_not: none
+  header:
+    card:
+      type: markdown
+      text_only: true
+      content: '{% set w = states(''sensor.battery_power'') | float(none) %}
+
+        {% set packs = ''sensor.battery_packs_online'' %}
+
+        {% set count = state_attr(packs, ''packs_reporting'') if has_value(packs) else none %}
+
+        {% if w == none or count == none %}
+
+        **Stack data unavailable**
+
+        {% else %}
+
+        **{% if w == 0 %}Idle{% else %}{{ ''Charging'' if w > 0 else ''Discharging'' }} at {{ ''%.2f'' | format(w
+        | abs / 1000) }} kW{% endif %}** &nbsp; · &nbsp; {{ count }} of 4 packs reporting{% if count < 4 %} · Partial
+        totals{% endif %}
+
+        {% endif %}'
+    layout: center
+    badges_position: bottom
+    badges_wrap: wrap
