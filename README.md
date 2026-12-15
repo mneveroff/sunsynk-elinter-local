@@ -3,10 +3,13 @@
 [![HA apps release](https://img.shields.io/github/v/release/mneveroff/home-assistant-apps?include_prereleases&label=HA%20apps)](https://github.com/mneveroff/home-assistant-apps/releases)
 [![App image builds](https://img.shields.io/github/actions/workflow/status/mneveroff/home-assistant-apps/images.yml?event=push&label=app%20images)](https://github.com/mneveroff/home-assistant-apps/actions/workflows/images.yml)
 [![MIT licence](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
+[![Sponsor on GitHub](https://img.shields.io/badge/Sponsor-mneveroff-ea4aaa)](https://github.com/sponsors/mneveroff)
 
 See solar production, household demand, grid use and battery charging in Home Assistant. Connect your E-Linter logger over Ethernet or Wi-Fi. No Modbus adapter or extra inverter wiring is needed.
 
-[Install in Home Assistant](#installation) · [Compatibility](#logger-and-inverter-compatibility) · [Dashboard YAML](examples/dashboard.yaml) · [Standalone Docker](#standalone-docker) · [HA Community](https://community.home-assistant.io/t/1039837)
+[![Add the app repository to Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fmneveroff%2Fhome-assistant-apps)
+
+[Installation guide](#installation) · [Compatibility](#logger-and-inverter-compatibility) · [Dashboard YAML](examples/dashboard.yaml) · [Standalone Docker](#standalone-docker) · [HA Community](https://community.home-assistant.io/t/1039837)
 
 ![E-Linter readings alone, with solar and house power, grid import and export, battery readings and daily charts](docs/inverter.png)
 
@@ -16,6 +19,8 @@ Power readings arrived about every five minutes.
 E-Linter Local is an unofficial app. It receives logger reports on your own network and publishes them through MQTT discovery.
 You need control of local DNS. Redirecting the logger interrupts updates to Sunsynk Connect.
 
+If this helped you, you can [sponsor me on GitHub](https://github.com/sponsors/mneveroff) or [buy me a pint](https://neveroff.dev/blog/2024-03-12-stripe-payment-link-file-download-with-email#support-me-directly).
+
 ## Installation
 
 [Step-by-step installation with screenshots](docs/install/README.md)
@@ -23,9 +28,7 @@ You need control of local DNS. Redirecting the logger interrupts updates to Suns
 Use **Home Assistant OS** with a running MQTT broker and the [MQTT integration](https://www.home-assistant.io/integrations/mqtt/).
 If you need a broker, install **Mosquitto broker** from **Settings → Apps → Install app**, start it and confirm MQTT under **Settings → Devices & services**.
 
-[![Add the app repository to Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fmneveroff%2Fhome-assistant-apps)
-
-1. Click the button and confirm **Add**. To add it manually, open **Settings → Apps → Install app → ⋮ → Repositories**, paste `https://github.com/mneveroff/home-assistant-apps` and select **Add**.
+1. [Add the app repository](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fmneveroff%2Fhome-assistant-apps) and confirm **Add**. To add it manually, open **Settings → Apps → Install app → ⋮ → Repositories**, paste `https://github.com/mneveroff/home-assistant-apps` and select **Add**.
 2. Open **Settings → Apps → Install app**, search for **E-Linter Local for Sunsynk** and select **Install**. Leave the MQTT host blank if you use the Mosquitto app.
 3. In **Configuration**, set the inverter’s time zone. The app answers the logger’s clock requests. Save, start the app and check **Log** for MQTT and a listener on TCP 51100.
 4. [Point the logger at Home Assistant using local DNS](#route-the-logger). This interrupts updates to Sunsynk Connect. Keep the previous records for rollback.
@@ -79,7 +82,7 @@ If you're testing another pairing, compare the charge level, power direction and
 | --- | --- | --- | --- |
 | No independent reports yet | | | |
 
-[Report your setup](https://github.com/mneveroff/sunsynk-elinter-local/issues/new?template=compatibility.yml) · [Browse all reports](https://github.com/mneveroff/sunsynk-elinter-local/issues?q=is%3Aissue%20label%3Acompatibility) · [Discuss on the HA forum](https://community.home-assistant.io/t/1039837)
+[Report your setup](https://github.com/mneveroff/home-assistant-apps/issues/new?template=elinter.yml) · [Browse all reports](https://github.com/mneveroff/home-assistant-apps/issues?q=is%3Aissue%20label%3Acompatibility%20label%3Aelinter) · [Discuss on the HA forum](https://community.home-assistant.io/t/1039837)
 
 I’ll add results here after checking the hardware details.
 A report applies to the model and connection tested.
@@ -237,7 +240,7 @@ The reader no longer sends monitoring webhooks.
 
 ## Reporting another model
 
-[Open the compatibility form](https://github.com/mneveroff/sunsynk-elinter-local/issues/new?template=compatibility.yml) with the inverter model, phase configuration, logger make and model, Ethernet or Wi-Fi, and firmware versions if known.
+[Open the compatibility form](https://github.com/mneveroff/home-assistant-apps/issues/new?template=elinter.yml) with the inverter model, phase configuration, logger make and model, Ethernet or Wi-Fi, and firmware versions if known.
 Include which of the real-time and settings topics updated and which readings you compared with the display.
 If only one feed works, say which one.
 Omit serials, registration keys, QR codes, raw frames, full logs and personal network details.
