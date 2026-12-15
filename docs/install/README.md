@@ -1,7 +1,11 @@
 # Install E-Linter Local for Sunsynk
 
-You need an E-Linter Ethernet logger, a stable LAN address for Home Assistant and control of the logger’s DNS.
+You need a compatible E-Linter logger, a stable LAN address for Home Assistant and control of the logger’s DNS.
 **Redirecting the logger interrupts updates to Sunsynk Connect.** Save the current DNS settings so you can switch back.
+
+I tested the same AEMT-0005-01 over Ethernet and 2.4 GHz Wi-Fi. The Wi-Fi-only stick is still unverified.
+
+Choose Ethernet or Wi-Fi on the logger. The app uses the same settings for both. If you switch, check the new connection’s MAC and IP addresses and update any DNS or firewall rules tied to the old ones.
 
 ## 1. Add the repository
 

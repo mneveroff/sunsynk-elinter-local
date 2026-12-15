@@ -1,12 +1,12 @@
 # Sunsynk in Home Assistant without Modbus using E-Linter
 
-Use your existing E-Linter Ethernet logger to see solar production, household demand, grid use and battery charging in Home Assistant. No Modbus adapter or extra inverter wiring is needed.
+See solar production, household demand, grid use and battery charging in Home Assistant. Connect your E-Linter logger over Ethernet or Wi-Fi. No Modbus adapter or extra inverter wiring is needed.
 
 [Install in Home Assistant](#installation) · [Compatibility](#logger-and-inverter-compatibility) · [Dashboard YAML](examples/dashboard.yaml) · [Standalone Docker](#standalone-docker)
 
 ![E-Linter readings alone, with solar and house power, grid import and export, battery readings and daily charts](docs/inverter.png)
 
-**Tested on one Sunsynk SYNK-5K-SG04LP1 with an E-Linter Ethernet logger in the UK.**
+**Tested on one Sunsynk SYNK-5K-SG04LP1 in the UK, using the same E-Linter logger over Ethernet and Wi-Fi.**
 Power readings arrived about every five minutes.
 
 E-Linter Local is an unofficial app. It receives logger reports on your own network and publishes them through MQTT discovery.
@@ -30,6 +30,8 @@ If you need a broker, install **Mosquitto broker** from **Settings → Apps → 
 [Configuration guide](https://github.com/mneveroff/home-assistant-apps/blob/main/elinter/DOCS.md) · [Dashboard YAML](examples/dashboard.yaml)
 
 ## Route the logger
+
+Choose Ethernet or Wi-Fi on the logger. The app uses the same settings for both. If you switch, check the new connection’s MAC and IP addresses and update any DNS or firewall rules tied to the old ones.
 
 Check which hostnames your logger uses before changing DNS.
 For the tested UK logger, replace the example address `192.0.2.20` in both records with the LAN address of your Home Assistant OS or Docker host.
@@ -55,9 +57,9 @@ The logger determines how reports arrive and the inverter determines what the nu
 
 | Inverter and logger | Status | Evidence |
 | --- | --- | --- |
-| Sunsynk SYNK-5K-SG04LP1 · E-Linter Ethernet | **Verified** | Measurements and settings arrived from one installation with one active PV string. See [decoder checks and limits](docs/decoder.md). |
+| Sunsynk SYNK-5K-SG04LP1 · E-Linter AEMT-0005-01 | **Verified** | The same logger sent measurements and settings over Ethernet and 2.4 GHz Wi-Fi. One active PV string. See [decoder checks and limits](docs/decoder.md). |
 | Sunsynk SYNK-3.6K-SG04LP1 · E-Linter Ethernet | **Untested candidate** | The [ECCO datasheet](https://www.sunsynk.org/uploads/1779869600190-Sunsynk_Ecco_SG04LP1_Datasheet_v12_English.pdf) covers both models. The register layout still needs checking. |
-| Sunsynk ECCO · E-Linter Wi-Fi | **Untested candidate** | [Sunsynk's Wi-Fi guide](https://support.sunsynk.com/support/solutions/articles/103000400844-set-fail-error) lists the same two destinations on TCP 51100. The reports may differ. |
+| Sunsynk ECCO · E-Linter Wi-Fi-only stick | **Untested candidate** | [Sunsynk's Wi-Fi guide](https://support.sunsynk.com/support/solutions/articles/103000400844-set-fail-error) lists the same two destinations on TCP 51100. The reports may differ. |
 | Any inverter with a Solarman V5 logger | **Unsupported** | The receiver does not implement Solarman V5. |
 
 There is no verified pairing here for Deye, Sol-Ark, split-phase or three-phase inverters.
@@ -103,7 +105,7 @@ The separate charging and discharging tiles use positive values for each directi
 ## Which connection should I use?
 
 - **Keep Sunsynk Connect** with the [built-in Home Assistant integration](https://www.home-assistant.io/integrations/sunsynk/), which reads from the cloud.
-- **Use the existing Ethernet logger locally** with E-Linter Local if you can [set local DNS records](#route-the-logger). Check the hostnames in your region first.
+- **Use the existing E-Linter logger locally** with E-Linter Local if you can [set local DNS records](#route-the-logger). Check the hostnames in your region first.
 - **Read the inverter directly** with [KellerZA Sunsynk](https://github.com/kellerza/sunsynk) if you have an RS485 Modbus connection and want faster polling or settings control.
 
 ## How it works
