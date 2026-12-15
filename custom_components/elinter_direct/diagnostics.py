@@ -8,6 +8,8 @@ async def async_get_config_entry_diagnostics(hass, entry):
         "interval": coordinator.interval,
         "last_poll_ok": coordinator.last_update_success,
         "backoff_seconds": coordinator.update_interval.total_seconds(),
+        "successful_polls": coordinator.successful_polls,
+        "failed_polls": coordinator.failed_polls,
         "retries": coordinator.client.retries,
         "unsupported_blocks": sorted(coordinator.client.unsupported),
         "missing_fields": sorted(

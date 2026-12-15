@@ -35,9 +35,13 @@ The `slots` attribute includes the end time, power in watts, grid and generator 
 ## Recovery
 
 The default delay between polls is 30 seconds.
-Each poll has a 40 second deadline and one retry for a network error or malformed HTTP payload.
+Each poll has a 40 second deadline.
+If a request times out or the logger sends an invalid HTTP payload, Direct retries that register group twice, waiting one second and then three seconds.
+Each group gets its own retries within the same deadline.
 A bad frame or changed identity ends the poll.
-After a failed poll, entities become unavailable and the delay doubles, up to 5 minutes.
+After a failed poll, entities become unavailable and Direct tries a fresh poll after five seconds.
+If that fails, Direct waits the configured interval and then doubles it on each further failure, up to five minutes.
+Diagnostics count successful polls, failed polls and individual retries since the integration loaded.
 If another inverter answers, Home Assistant also raises a repair notice.
 A complete poll restores the normal delay.
 If firmware explicitly rejects an optional register group as an illegal address, its readings stay unknown until reload.

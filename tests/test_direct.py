@@ -193,10 +193,10 @@ class Connection(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(values["battery_soc"], 0)
         self.assertEqual(calls[:3], [0, 70, 70])
 
-    async def test_one_retry_budget_and_protocol_failure(self):
+    async def test_bounded_retries_and_no_retry_on_protocol_failure(self):
         from custom_components.elinter_direct.api import CannotConnect
 
-        for error, attempts in ((CannotConnect(), 2), (ProtocolError(), 1)):
+        for error, attempts in ((CannotConnect(), 3), (ProtocolError(), 1)):
             reader = ElinterClient(None, "192.0.2.1")
             reader._read = AsyncMock(side_effect=error)
             with self.assertRaises(type(error)):
@@ -340,3 +340,28 @@ class Connection(unittest.IsolatedAsyncioTestCase):
         _, values = await client.snapshot()
         self.assertEqual(client.retries, 1)
         self.assertEqual(values["battery_soc"], 0)
+
+    async def test_transient_burst_and_separate_block_recover_in_same_poll(self):
+        from unittest.mock import patch
+
+        from custom_components.elinter_direct.api import CannotConnect, InvalidEnvelope
+
+        client = ElinterClient(None, "192.0.2.1")
+        failures = {0: [CannotConnect()], 230: [InvalidEnvelope(), InvalidEnvelope()]}
+
+        async def read(start, count):
+            if failures.get(start):
+                raise failures[start].pop()
+            if start == 0:
+                return [3, 0, 0, *struct.unpack(">5H", b"TESTABC123")]
+            return [0] * count
+
+        client._read = read
+        with patch(
+            "custom_components.elinter_direct.api.asyncio.sleep", new_callable=AsyncMock
+        ) as pause:
+            _, values = await client.snapshot()
+        self.assertEqual(client.retries, 3)
+        self.assertEqual([call.args[0] for call in pause.await_args_list], [1, 1, 3])
+        self.assertEqual(values["grid_charge_current"], 0)
+        self.assertIn("last_report", values)

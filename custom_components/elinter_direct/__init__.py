@@ -35,6 +35,8 @@ class InverterCoordinator(DataUpdateCoordinator):
         self.client = ElinterClient(async_get_clientsession(hass), **entry.data)
         self.interval = entry.options.get("poll_interval", DEFAULT_INTERVAL)
         self.failures = 0
+        self.successful_polls = 0
+        self.failed_polls = 0
         super().__init__(
             hass,
             logging.getLogger(__name__),
@@ -49,6 +51,7 @@ class InverterCoordinator(DataUpdateCoordinator):
         try:
             _, values = await self.client.snapshot(self.config_entry.unique_id)
         except (CannotConnect, TimeoutError, ProtocolError, WrongInverter) as err:
+            self.failed_polls += 1
             if isinstance(err, WrongInverter):
                 ir.async_create_issue(
                     self.hass,
@@ -60,11 +63,14 @@ class InverterCoordinator(DataUpdateCoordinator):
                     translation_key="wrong_inverter",
                     translation_placeholders={"name": self.config_entry.title},
                 )
-            self.failures = min(self.failures + 1, 5)
+            self.failures = min(self.failures + 1, 7)
             self.update_interval = timedelta(
-                seconds=min(300, self.interval * 2**self.failures)
+                seconds=5
+                if self.failures == 1
+                else min(300, self.interval * 2 ** (self.failures - 2))
             )
             raise UpdateFailed(str(err) or "Logger read timed out") from err
+        self.successful_polls += 1
         ir.async_delete_issue(self.hass, DOMAIN, issue_id)
         self.failures = 0
         self.update_interval = timedelta(seconds=self.interval)

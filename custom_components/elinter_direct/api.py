@@ -25,7 +25,7 @@ class CannotConnect(Exception):
 
 
 class InvalidEnvelope(ProtocolError):
-    """No usable HTTP payload. Retry once before discarding the poll."""
+    """No usable HTTP payload from the logger."""
 
 
 class WrongInverter(Exception):
@@ -105,24 +105,25 @@ class ElinterClient:
         finally:
             await asyncio.sleep(self.delay)
 
+    async def _read_block(self, start: int, count: int) -> list[int]:
+        """Give a busy logger time to respond within the shared poll deadline."""
+        for pause in (1, 3):
+            try:
+                return await self._read(start, count)
+            except (CannotConnect, InvalidEnvelope):
+                await asyncio.sleep(pause)
+                self.retries += 1
+        return await self._read(start, count)
+
     async def snapshot(self, expected_id: str | None = None):
         """Only return complete readings from the paired inverter."""
         async with asyncio.timeout(POLL_TIMEOUT), self._lock:
-            retried = False
-
-            async def fetch(start, count):
-                nonlocal retried
-                try:
-                    return await self._read(start, count)
-                except (CannotConnect, InvalidEnvelope):
-                    if retried:
-                        raise
-                    retried = True
-                    self.retries += 1
-                    return await self._read(start, count)
-
             profile = PROFILES[self.model]
-            identity = await fetch(0, 8) if self.model == SUNSYNK else await fetch(3, 5)
+            identity = (
+                await self._read_block(0, 8)
+                if self.model == SUNSYNK
+                else await self._read_block(3, 5)
+            )
             if self.model == SUNSYNK and identity[0] not in (3, 0x103):
                 raise ProtocolError("Unexpected inverter type")
             serial = struct.pack(">5H", *identity[-5:]).strip(b"\x00 ")
@@ -136,7 +137,7 @@ class ElinterClient:
                 if start in self.unsupported:
                     continue
                 try:
-                    words = await fetch(start, count)
+                    words = await self._read_block(start, count)
                 except UnsupportedRange:
                     if (start, count) not in profile.extras:
                         raise

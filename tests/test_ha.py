@@ -75,6 +75,8 @@ class Setup(unittest.IsolatedAsyncioTestCase):
                             hass, entry
                         )
                         self.assertTrue(diagnostic["last_poll_ok"])
+                        self.assertEqual(diagnostic["successful_polls"], 1)
+                        self.assertEqual(diagnostic["failed_polls"], 0)
                         self.assertNotIn(opts["host"], repr(diagnostic))
                         self.assertNotIn("unique_id", diagnostic)
                         self.assertEqual(len(sensors), 64 if model == SUNSYNK else 33)
@@ -98,10 +100,8 @@ class Setup(unittest.IsolatedAsyncioTestCase):
                                 for s in sensors
                             )
                         )
-                        self.assertEqual(
-                            coordinator.update_interval.total_seconds(), 60
-                        )
-                        for delay in (120, 240, 300, 300):
+                        self.assertEqual(coordinator.update_interval.total_seconds(), 5)
+                        for delay in (30, 60, 120, 240, 300, 300):
                             await coordinator.async_refresh()
                             self.assertEqual(
                                 coordinator.update_interval.total_seconds(), delay
@@ -123,6 +123,8 @@ class Setup(unittest.IsolatedAsyncioTestCase):
                             coordinator.update_interval.total_seconds(), 30
                         )
                         self.assertIsNone(registry.async_get_issue(DOMAIN, issue_id))
+                        self.assertEqual(coordinator.failed_polls, 8)
+                        self.assertEqual(coordinator.successful_polls, 2)
                         options = await hass.config_entries.options.async_init(
                             entry.entry_id
                         )
