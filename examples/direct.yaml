@@ -1,0 +1,26 @@
+# Paste as a manual card. Change the entity prefix to match your device.
+type: vertical-stack
+cards:
+  - type: entities
+    title: Sunsynk
+    show_header_toggle: false
+    entities:
+      - entity: sensor.sunsynk_e_linter_direct_pv_power
+        name: Solar
+      - entity: sensor.sunsynk_e_linter_direct_load_power
+        name: Home
+      - entity: sensor.sunsynk_e_linter_direct_grid_ct_power
+        name: Grid CT
+      - entity: sensor.sunsynk_e_linter_direct_battery_power
+        name: Battery
+      - entity: sensor.sunsynk_e_linter_direct_battery_soc
+        name: Charge
+  - type: history-graph
+    hours_to_show: 6
+    entities:
+      - entity: sensor.sunsynk_e_linter_direct_pv_power
+        name: Solar
+      - entity: sensor.sunsynk_e_linter_direct_load_power
+        name: Home
+      - entity: sensor.sunsynk_e_linter_direct_battery_power
+        name: Battery

@@ -1,4 +1,4 @@
-# Sunsynk in Home Assistant without Modbus using E-Linter
+# Local Sunsynk monitoring in Home Assistant with E-Linter
 
 [![HA apps release](https://img.shields.io/github/v/release/mneveroff/home-assistant-apps?include_prereleases&label=HA%20apps)](https://github.com/mneveroff/home-assistant-apps/releases)
 [![App image builds](https://img.shields.io/github/actions/workflow/status/mneveroff/home-assistant-apps/images.yml?event=push&label=app%20images)](https://github.com/mneveroff/home-assistant-apps/actions/workflows/images.yml)
@@ -6,6 +6,16 @@
 [![Sponsor on GitHub](https://img.shields.io/badge/Sponsor-mneveroff-ea4aaa)](https://github.com/sponsors/mneveroff)
 
 See solar production, household demand, grid use and battery charging in Home Assistant. Connect your E-Linter logger over Ethernet or Wi-Fi. No Modbus adapter or extra inverter wiring is needed.
+
+## Choose how to connect
+
+- **[E-Linter Direct](docs/direct.md)** is a native Home Assistant integration in preview.
+  It reads the logger every 30 seconds by default, without DNS changes or MQTT.
+  Tested on a Sunsynk SYNK-5K-SG04LP1 over Ethernet.
+  The Sol-Ark 18K PV profile has only been tested with simulated readings.
+- **[E-Linter Local](#installation)** is the existing Home Assistant app and Docker receiver.
+  It uses local DNS and MQTT.
+  Its installation button, dashboard and instructions are below.
 
 [![Add the app repository to Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fmneveroff%2Fhome-assistant-apps)
 
@@ -125,6 +135,7 @@ The separate charging and discharging tiles use positive values for each directi
 
 ## Which connection should I use?
 
+- **Poll the stock logger directly** with [E-Linter Direct](docs/direct.md) on supported models.
 - **Keep Sunsynk Connect** with the [built-in Home Assistant integration](https://www.home-assistant.io/integrations/sunsynk/), which reads from the cloud.
 - **Use the existing E-Linter logger locally** with E-Linter Local if you can [set local DNS records](#route-the-logger). Check the hostnames in your region first.
 - **Read the inverter directly** with [KellerZA Sunsynk](https://github.com/kellerza/sunsynk) if you have an RS485 Modbus connection and want faster polling or settings control.
@@ -266,4 +277,5 @@ If your switch qualifies, both you and I receive account credit.
 
 ## Licence
 
-[MIT](LICENSE) for the current implementation.
+[MIT](LICENSE).
+The direct reader also includes code from [Sol-Ark Local under its MIT licence](custom_components/elinter_direct/LICENSE-solark.txt).
