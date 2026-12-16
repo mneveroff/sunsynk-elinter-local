@@ -6,6 +6,8 @@ If you use the old DNS receiver, read the [migration guide](../migration.md) fir
 
 ## Download the integration
 
+[![Open E-Linter Direct in Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=mneveroff&repository=sunsynk-elinter-local&category=integration)
+
 Choose one method.
 
 - **Marketplace**. [Open the repository](https://my.home-assistant.io/redirect/marketplace_repository/?owner=mneveroff&repository=sunsynk-elinter-local&category=integration) or select **Settings → Marketplace → Add from link** and enter `mneveroff/sunsynk-elinter-local`.
