@@ -12,24 +12,33 @@ You need no extra Modbus adapter, DNS changes or MQTT broker.
 
 [![Open E-Linter Direct in Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=mneveroff&repository=sunsynk-elinter-local&category=integration)
 
-[Installation guide](#installation) · [Compatibility](#compatibility) · [Controls](docs/controls.md) · [Python and Docker](docs/standalone.md) · [Dashboard YAML](examples/dashboard.yaml) · [Switch from MQTT](docs/migration.md) · [HA Community](https://community.home-assistant.io/t/1039837)
+[Installation](#installation) · [Dashboard](#home-assistant-dashboard) · [Compatibility](#compatibility) · [Controls](#optional-controls) · [Python and Docker](docs/standalone.md) · [Switch from MQTT](docs/migration.md) · [HA Community](https://community.home-assistant.io/t/1039837) · [Support](#support-my-work)
 
-![Home Assistant showing live inverter readings, solar and demand, battery power and fault status](docs/inverter.png)
+[![Home Assistant showing live inverter readings, solar and demand, battery power and fault status](docs/inverter.png)](#home-assistant-dashboard)
 
 ## Installation
 
 1. Use Home Assistant Core 2026.12 or later.
    Find the logger’s IPv4 address in your router and reserve it.
    Check the [tested models](#compatibility) below.
-2. Open **Settings → Marketplace → Add from link** and enter `mneveroff/sunsynk-elinter-local`.
+2. [Open E-Linter Direct in Marketplace](https://my.home-assistant.io/redirect/marketplace_repository/?owner=mneveroff&repository=sunsynk-elinter-local&category=integration) or enter `mneveroff/sunsynk-elinter-local` in **Settings → Marketplace → Add from link**.
    Choose **Integration** if asked, install **E-Linter Direct** and restart Home Assistant.
 3. Under **Settings → Devices & services → Add integration**, search for **E-Linter Direct**.
    Enter the logger address and select your inverter model.
    Leave the unit ID at 1 unless your installer changed it.
 4. Open the device and check that **Last report** advances.
-   You can then add the [inverter dashboard](examples/dashboard.yaml).
+   Compare the readings with your inverter.
 
-[Setup screenshots, HACS and manual installation](docs/install/README.md) · [Dashboard examples](examples/README.md)
+[Setup screenshots, HACS and manual installation](docs/install/README.md)
+
+## Home Assistant dashboard
+
+The Sunsynk examples use built-in cards and the default entity IDs.
+Sol-Ark has a different set of sensors.
+
+- For a **new dashboard**, [copy the inverter YAML](https://raw.githubusercontent.com/mneveroff/sunsynk-elinter-local/main/examples/dashboard.yaml) and [install it in an empty dashboard](https://github.com/mneveroff/home-assistant-apps/tree/main/examples#install-a-dashboard).
+- On an **existing dashboard**, [add a monitoring card](examples/README.md#monitoring-card) or [display the six timer slots](examples/README.md#timer-card).
+- For a **combined view**, [add individual pack readings](#add-battery-packs).
 
 ## Compatibility
 
@@ -45,9 +54,9 @@ Solarman V5 loggers use a different protocol.
 
 ### Community reports
 
-[Report your hardware](https://github.com/mneveroff/home-assistant-apps/issues/new?template=elinter.yml) · [Discuss on the HA forum](https://community.home-assistant.io/t/1039837)
+[Report your setup](https://github.com/mneveroff/home-assistant-apps/issues/new?template=elinter.yml) · [Browse reports](https://github.com/mneveroff/home-assistant-apps/issues?q=is%3Aissue%20label%3Acompatibility%20label%3Aelinter) · [HA Community](https://community.home-assistant.io/t/1039837)
 
-I’ll add reviewed results here.
+I’ll add reviewed results to the [compatibility table](#compatibility).
 Please include the inverter model, logger model, firmware and connection type.
 Leave out serial numbers and network addresses.
 
@@ -83,17 +92,15 @@ Keep the logger on a trusted network and use one local HTTP reader at a time.
 
 ## Add battery packs
 
-[Seplos USB](https://github.com/mneveroff/seplos-v3-rs485) or [Seplos Bluetooth](https://github.com/mneveroff/seplos-v3-ble) adds individual packs and cells to the [combined dashboard](examples/unified.yaml).
-You only need one battery reader.
+[Seplos USB](https://github.com/mneveroff/seplos-v3-rs485) or [Seplos Bluetooth](https://github.com/mneveroff/seplos-v3-ble) adds individual packs and cells to the [combined dashboard](https://raw.githubusercontent.com/mneveroff/sunsynk-elinter-local/main/examples/unified.yaml).
+Use one primary reader.
+[Install the combined dashboard](https://github.com/mneveroff/home-assistant-apps/tree/main/examples#install-a-dashboard).
 
 ![Sunsynk inverter readings and four Seplos packs on the same dashboard](docs/unified.png)
 
 ## Support my work
 
-If this project has helped you, you can [sponsor me on GitHub](https://github.com/sponsors/mneveroff), [buy me a pint via Stripe](https://donate.stripe.com/dR6fZJ5Tu4yA2pq145) or [donate with crypto](https://neveroff.dev/blog/2024-03-12-stripe-payment-link-file-download-with-email#support-me-directly).
-
-If you're in the UK and already planning to switch to Octopus Energy, you can use [my referral link](https://share.octopus.energy/vivid-trumpet-837).
-If your switch qualifies, both you and I receive account credit.
+If you found this useful, you can [sponsor me](https://github.com/sponsors/mneveroff), [buy me a pint](https://donate.stripe.com/dR6fZJ5Tu4yA2pq145) or [see other ways to help](https://github.com/mneveroff/home-assistant-apps/blob/main/SUPPORT.md).
 
 ## Licence
 

@@ -49,6 +49,8 @@ Compare **Battery SOC** and **Grid voltage** with the inverter.
 
 ![E-Linter Direct with one Sunsynk device and 64 entities](entry.png)
 
+[Add a dashboard or an individual card](../../README.md#home-assistant-dashboard).
+
 ## Adjust the interval
 
 Select the gear next to the device under **Devices & services → E-Linter Direct**.

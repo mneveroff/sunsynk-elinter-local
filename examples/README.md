@@ -1,15 +1,21 @@
 # Home Assistant dashboards
 
 These examples use built-in cards and the default Sunsynk entity IDs.
-Check your device names before saving.
-Statistics charts need a few minutes of recorded data.
+Check the names on your device before saving.
+Statistics charts need time to collect readings.
 
-- Paste [direct.yaml](direct.yaml) into a **Manual** card on an existing dashboard.
-- For a new dashboard, paste [dashboard.yaml](dashboard.yaml) into the raw configuration editor.
-  It shows power, daily energy and faults.
-- [unified.yaml](unified.yaml) adds a four-pack stack from [Seplos USB](https://github.com/mneveroff/seplos-v3-rs485) or [Seplos Bluetooth](https://github.com/mneveroff/seplos-v3-ble) in primary mode.
+## Full dashboard
+
+[Copy the dashboard YAML](https://raw.githubusercontent.com/mneveroff/sunsynk-elinter-local/main/examples/dashboard.yaml) and [install it on a new dashboard](https://github.com/mneveroff/home-assistant-apps/tree/main/examples#install-a-dashboard).
+To include four battery packs, [choose a primary reader and the combined dashboard](../README.md#add-battery-packs).
 
 ![Inverter dashboard](../docs/inverter.png)
+
+## Monitoring card
+
+[Copy the card YAML](https://raw.githubusercontent.com/mneveroff/sunsynk-elinter-local/main/examples/direct.yaml).
+On an editable dashboard, choose **Edit → Add card → Manual**.
+Paste the card and check the preview before selecting **Save**.
 
 ## Timer card
 
