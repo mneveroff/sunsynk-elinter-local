@@ -5,13 +5,14 @@
 [![MIT licence](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
 [![Sponsor on GitHub](https://img.shields.io/badge/Sponsor-mneveroff-ea4aaa)](https://github.com/sponsors/mneveroff)
 
-See solar generation, house demand, grid use and battery charge through the E-Linter logger on your Sunsynk inverter.
-Home Assistant reads it over your local network.
+Monitor solar generation, house demand, grid use and battery charge in Home Assistant through the E-Linter logger that came with your Sunsynk.
+Choose which settings you want to control, such as when the battery charges and how much power each timer slot allows.
+Direct reads the inverter over your local network and leaves all controls off by default.
 You need no extra Modbus adapter, DNS changes or MQTT broker.
 
 [![Open E-Linter Direct in Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=mneveroff&repository=sunsynk-elinter-local&category=integration)
 
-[Installation guide](#installation) · [Compatibility](#compatibility) · [Dashboard YAML](examples/dashboard.yaml) · [Switch from MQTT](docs/migration.md) · [HA Community](https://community.home-assistant.io/t/1039837)
+[Installation guide](#installation) · [Compatibility](#compatibility) · [Controls](docs/controls.md) · [Python and Docker](docs/standalone.md) · [Dashboard YAML](examples/dashboard.yaml) · [Switch from MQTT](docs/migration.md) · [HA Community](https://community.home-assistant.io/t/1039837)
 
 ![Home Assistant showing live inverter readings, solar and demand, battery power and fault status](docs/inverter.png)
 
@@ -56,9 +57,15 @@ Both profiles show solar inputs, battery readings, grid and inverter power.
 Sunsynk also shows daily and lifetime energy, house demand, fault codes, the inverter clock, charge limits and all six timer slots.
 [See the readings, signs and update intervals](docs/direct.md).
 
-Direct is read-only.
-It sends Modbus reads through the logger over HTTP.
-It does not set the clock, change charge schedules or block cloud access.
+## Optional controls
+
+On a supported single-phase Sunsynk, [choose the settings you need](docs/install/README.md#optional-controls) in the integration options.
+For example, you can set the start time, power, target SOC and charge source for each of the six programmes.
+Direct reads back each change and leaves the existing sensors in place.
+
+I tested timer power on hardware with Direct.
+The [control list](docs/controls.md) explains which settings I checked through the same logger with a separate driver and which I tested in simulation.
+Sol-Ark is monitoring only.
 Keep the logger on a trusted network and use one local HTTP reader at a time.
 
 ## Add battery packs

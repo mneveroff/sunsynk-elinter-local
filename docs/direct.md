@@ -3,7 +3,15 @@
 [Installation](install/README.md) · [Migration](migration.md) · [Example dashboards](../examples/README.md)
 
 The logger carries Modbus RTU reads over local HTTP.
-Direct sends only function 03.
+Direct uses function 03 for all reads.
+[Optional controls](controls.md) use function 16 for one named setting on a single-phase Sunsynk.
+The clock uses three registers in one request.
+The other settings use one register each.
+Direct preserves unrelated bits in shared registers.
+Before a change, Direct checks the paired inverter identity, rated power and previous setting and any dependent limits.
+It sends at most one write and checks the identity and value again, even if the acknowledgement was lost.
+Only a matching readback confirms the change.
+A timeout can leave the outcome unknown, so check the inverter before trying again.
 It checks the address, length and CRC of each reply and checks the inverter identity on each poll.
 Choose the exact model because the serial number alone cannot identify the register layout.
 
@@ -34,7 +42,7 @@ The `slots` attribute includes the end time, power in watts, grid and generator 
 
 ## Recovery
 
-The default delay between polls is 30 seconds.
+In Home Assistant, the default delay between polls is 30 seconds.
 Each poll has a 40 second deadline.
 If a request times out or the logger sends an invalid HTTP payload, Direct retries that register group twice, waiting one second and then three seconds.
 When the logger explicitly replies `busy`, Direct waits five seconds before the first retry and ten seconds before the second.
@@ -55,7 +63,7 @@ Other groups continue updating.
 
 ## Development
 
-The [Sunsynk definitions](../custom_components/elinter_direct/profiles.py) use the names, units and signs from [KellerZA Sunsynk](https://github.com/kellerza/sunsynk/tree/7da179e625dffe0c4a0faecf0ac1801464e40d24).
+The [Sunsynk definitions](../custom_components/elinter_direct/driver/profiles.py) use the names, units and signs from [KellerZA Sunsynk](https://github.com/kellerza/sunsynk/tree/7da179e625dffe0c4a0faecf0ac1801464e40d24).
 [PR 708](https://github.com/kellerza/sunsynk/pull/708) prompted the test on this logger.
 The HTTP client, frame checks and split-phase mapping draw on [Sol-Ark Local](https://github.com/jayburkard/ha-solark-local/tree/9ad28b01c4d5dd0841b1891ef0183de14c129a63) under its [MIT licence](../custom_components/elinter_direct/LICENSE-solark.txt).
 
@@ -63,8 +71,12 @@ Use Python 3.14 and Home Assistant Core 2026.12.2.
 The integration has no extra runtime dependencies.
 The optional comparison uses KellerZA’s actual sensor decoders in a separate Python environment at the revision linked above.
 It checks 52 fields in two synthetic scenarios.
+For the optional control comparison use the [E-Linter branch of KellerZA Sunsynk](https://github.com/mneveroff/sunsynk/tree/22f7f5f29ae59ca7165c2e69476eac6f8a7cc4dd).
+The comparison checks register addresses and encoded values with synthetic data.
+Neither command contacts an inverter.
 
 ```sh
 python -m unittest discover -s tests
 PYTHONPATH=. python tests/compare_kellerza.py /path/to/sunsynk/.venv/bin/python
+PYTHONPATH=. python tests/compare_controls.py /path/to/sunsynk/.venv/bin/python
 ```

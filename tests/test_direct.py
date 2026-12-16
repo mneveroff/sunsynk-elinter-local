@@ -4,10 +4,10 @@ import struct
 import unittest
 from unittest.mock import AsyncMock
 
-from custom_components.elinter_direct.api import ElinterClient, WrongInverter
-from custom_components.elinter_direct.const import SOLARK, SUNSYNK
-from custom_components.elinter_direct.profiles import PROFILES
-from custom_components.elinter_direct.protocol import (
+from custom_components.elinter_direct.driver.api import ElinterClient, WrongInverter
+from custom_components.elinter_direct.driver.const import SOLARK, SUNSYNK
+from custom_components.elinter_direct.driver.profiles import PROFILES
+from custom_components.elinter_direct.driver.protocol import (
     ProtocolError,
     crc16,
     decode_response,
@@ -129,7 +129,7 @@ class Connection(unittest.IsolatedAsyncioTestCase):
         import json
         from unittest.mock import MagicMock
 
-        from custom_components.elinter_direct.api import CannotConnect
+        from custom_components.elinter_direct.driver.api import CannotConnect
 
         session = MagicMock()
         response = session.post.return_value.__aenter__.return_value
@@ -174,7 +174,7 @@ class Connection(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(strings["entity"]["sensor"][spec.key]["name"], spec.name)
 
     async def test_one_timeout_does_not_drop_a_poll(self):
-        from custom_components.elinter_direct.api import CannotConnect
+        from custom_components.elinter_direct.driver.api import CannotConnect
 
         client = ElinterClient(None, "192.0.2.1", delay=0)
         serial = list(struct.unpack(">5H", b"TESTABC123"))
@@ -194,7 +194,7 @@ class Connection(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(calls[:3], [0, 70, 70])
 
     async def test_bounded_retries_and_no_retry_on_protocol_failure(self):
-        from custom_components.elinter_direct.api import CannotConnect
+        from custom_components.elinter_direct.driver.api import CannotConnect
 
         for error, attempts in ((CannotConnect(), 3), (ProtocolError(), 1)):
             reader = ElinterClient(None, "192.0.2.1")
@@ -204,7 +204,7 @@ class Connection(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(reader._read.await_count, attempts)
 
     async def test_unsupported_timer_isolated(self):
-        from custom_components.elinter_direct.protocol import UnsupportedRange
+        from custom_components.elinter_direct.driver.protocol import UnsupportedRange
 
         client = ElinterClient(None, "192.0.2.1")
 
@@ -293,14 +293,14 @@ class Connection(unittest.IsolatedAsyncioTestCase):
 
         client._read = blocked
         with (
-            patch("custom_components.elinter_direct.api.POLL_TIMEOUT", 0.01),
+            patch("custom_components.elinter_direct.driver.api.POLL_TIMEOUT", 0.01),
             self.assertRaises(TimeoutError),
         ):
             await client.snapshot()
         self.assertFalse(client._lock.locked())
 
     async def test_malformed_reply_after_retry_fails_closed(self):
-        from custom_components.elinter_direct.api import CannotConnect
+        from custom_components.elinter_direct.driver.api import CannotConnect
 
         client = ElinterClient(None, "192.0.2.1")
         client._read = AsyncMock(side_effect=[CannotConnect(), ProtocolError()])
@@ -344,7 +344,10 @@ class Connection(unittest.IsolatedAsyncioTestCase):
     async def test_transient_burst_and_separate_block_recover_in_same_poll(self):
         from unittest.mock import patch
 
-        from custom_components.elinter_direct.api import CannotConnect, InvalidEnvelope
+        from custom_components.elinter_direct.driver.api import (
+            CannotConnect,
+            InvalidEnvelope,
+        )
 
         client = ElinterClient(None, "192.0.2.1")
         failures = {0: [CannotConnect()], 230: [InvalidEnvelope(), InvalidEnvelope()]}
@@ -358,7 +361,8 @@ class Connection(unittest.IsolatedAsyncioTestCase):
 
         client._read = read
         with patch(
-            "custom_components.elinter_direct.api.asyncio.sleep", new_callable=AsyncMock
+            "custom_components.elinter_direct.driver.api.asyncio.sleep",
+            new_callable=AsyncMock,
         ) as pause:
             _, values = await client.snapshot()
         self.assertEqual(client.retries, 3)
@@ -386,7 +390,7 @@ class Connection(unittest.IsolatedAsyncioTestCase):
 
         response.content.iter_chunked = MagicMock(side_effect=body)
         client = ElinterClient(session, "192.0.2.1", delay=0)
-        with patch("custom_components.elinter_direct.api.asyncio.sleep", wait):
+        with patch("custom_components.elinter_direct.driver.api.asyncio.sleep", wait):
             self.assertEqual(await client._read_block(184, 1), [1])
         self.assertEqual(elapsed, 15)
         self.assertEqual(session.post.call_count, 3)
@@ -395,7 +399,10 @@ class Connection(unittest.IsolatedAsyncioTestCase):
     async def test_busy_restart_discards_partial_snapshot(self):
         from unittest.mock import patch
 
-        from custom_components.elinter_direct.api import CannotConnect, LoggerBusy
+        from custom_components.elinter_direct.driver.api import (
+            CannotConnect,
+            LoggerBusy,
+        )
 
         for errors in (
             [LoggerBusy(), LoggerBusy(), LoggerBusy()],
@@ -414,7 +421,9 @@ class Connection(unittest.IsolatedAsyncioTestCase):
                 return [identities] * count
 
             client._read = read
-            with patch("custom_components.elinter_direct.api.asyncio.sleep") as wait:
+            with patch(
+                "custom_components.elinter_direct.driver.api.asyncio.sleep"
+            ) as wait:
                 _, values = await client.snapshot()
             self.assertEqual(wait.await_args_list[-1].args, (5,))
             self.assertEqual(identities, 2)
@@ -424,12 +433,12 @@ class Connection(unittest.IsolatedAsyncioTestCase):
     async def test_persistent_busy_stops_after_one_restart(self):
         from unittest.mock import patch
 
-        from custom_components.elinter_direct.api import LoggerBusy
+        from custom_components.elinter_direct.driver.api import LoggerBusy
 
         client = ElinterClient(None, "192.0.2.1")
         client._read = AsyncMock(side_effect=LoggerBusy())
         with (
-            patch("custom_components.elinter_direct.api.asyncio.sleep"),
+            patch("custom_components.elinter_direct.driver.api.asyncio.sleep"),
             self.assertRaises(LoggerBusy),
         ):
             await client.snapshot()
@@ -440,7 +449,7 @@ class Connection(unittest.IsolatedAsyncioTestCase):
         from hashlib import sha256
         from unittest.mock import patch
 
-        from custom_components.elinter_direct.api import LoggerBusy
+        from custom_components.elinter_direct.driver.api import LoggerBusy
 
         client = ElinterClient(None, "192.0.2.1")
         client._read = AsyncMock(
@@ -453,7 +462,7 @@ class Connection(unittest.IsolatedAsyncioTestCase):
             ]
         )
         with (
-            patch("custom_components.elinter_direct.api.asyncio.sleep"),
+            patch("custom_components.elinter_direct.driver.api.asyncio.sleep"),
             self.assertRaises(WrongInverter),
         ):
             await client.snapshot(sha256(b"TESTABC123").hexdigest())
@@ -462,12 +471,12 @@ class Connection(unittest.IsolatedAsyncioTestCase):
     async def test_busy_pause_obeys_original_deadline(self):
         from unittest.mock import patch
 
-        from custom_components.elinter_direct.api import LoggerBusy
+        from custom_components.elinter_direct.driver.api import LoggerBusy
 
         client = ElinterClient(None, "192.0.2.1")
         client._read_block = AsyncMock(side_effect=LoggerBusy())
         with (
-            patch("custom_components.elinter_direct.api.POLL_TIMEOUT", 0.01),
+            patch("custom_components.elinter_direct.driver.api.POLL_TIMEOUT", 0.01),
             self.assertRaises(TimeoutError),
         ):
             await client.snapshot()

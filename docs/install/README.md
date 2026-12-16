@@ -53,7 +53,30 @@ Select the gear next to the device under **Devices & services → E-Linter Direc
 Choose 15 to 300 seconds.
 A set of reads takes a few more seconds.
 
-![Update frequency set to 30 seconds](options.png)
+## Optional controls
+
+Leave **Allow timer power changes** off and **Additional inverter controls** empty for monitoring only.
+Controls are experimental and available on the single-phase Sunsynk profile up to 5 kW.
+Sol-Ark is read-only.
+
+1. Check that no other controller changes these settings.
+   Changes to an active slot, charging limit or export setting can take effect immediately.
+2. Open **Settings → Devices & services → E-Linter Direct** and select the gear.
+3. For all six power limits, enable **Allow timer power changes**.
+   Under **Additional inverter controls**, choose individual settings such as **Programme 4 start** or **Programme 4 target SOC**.
+4. Save, open the device and look under **Configuration**.
+   Check the **Timer** attributes to identify the active slot.
+5. Check each change on the inverter.
+   If the outcome is unknown, check the setting before trying again.
+
+Use whole watts from 1 W to the inverter rating.
+A slot with a zero power limit has no power control until the inverter reports a supported value.
+Use whole minutes for start times.
+Keep all six starts distinct and in order, with the same first slot after midnight.
+
+Clear the selections and turn off the power option to remove the controls.
+The inverter retains the settings you applied.
+See [all controls and test coverage](../controls.md).
 
 ## Troubleshooting
 

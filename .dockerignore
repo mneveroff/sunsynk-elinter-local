@@ -1,0 +1,12 @@
+*
+!Dockerfile
+!pyproject.toml
+!README.md
+!LICENSE
+!custom_components/
+custom_components/*
+!custom_components/elinter_direct/
+custom_components/elinter_direct/*
+!custom_components/elinter_direct/LICENSE-solark.txt
+!custom_components/elinter_direct/driver/
+**/__pycache__

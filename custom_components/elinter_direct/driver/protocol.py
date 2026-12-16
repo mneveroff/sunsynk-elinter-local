@@ -97,3 +97,18 @@ class Sensor:
         if self.signed and raw >= 32768:
             raw -= 65536
         return round(raw * self.scale + self.offset, 3)
+
+
+def timer_power_frame(address: int, slot: int, watts: int) -> bytes:
+    """FC16 for exactly one single-phase timer power register."""
+    if (
+        type(address) is not int
+        or not 1 <= address <= 247
+        or type(slot) is not int
+        or not 1 <= slot <= 6
+        or type(watts) is not int
+        or not 1 <= watts <= 5000
+    ):
+        raise ValueError("Invalid timer power request")
+    data = struct.pack(">BBHHBH", address, 16, 255 + slot, 1, 2, watts)
+    return data + crc16(data).to_bytes(2, "little")

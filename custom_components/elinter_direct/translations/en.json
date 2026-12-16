@@ -4,7 +4,7 @@
     "step": {
       "user": {
         "title": "Connect to your E-Linter logger",
-        "description": "Select your inverter model. Use only one HTTP reader per logger. This integration reads measurements and settings without changing them.",
+        "description": "Select your inverter model. Use only one HTTP reader per logger. Monitoring is read-only by default. You can enable timer power controls for supported Sunsynk inverters after setup.",
         "data": {
           "host": "Logger IPv4 address",
           "model": "Inverter model",
@@ -39,12 +39,16 @@
   "options": {
     "step": {
       "init": {
-        "title": "Update frequency",
+        "title": "E-Linter settings",
         "data": {
-          "poll_interval": "Seconds between readings"
+          "poll_interval": "Seconds between readings",
+          "timer_controls": "Allow timer power changes",
+          "controls": "Additional inverter controls"
         },
         "data_description": {
-          "poll_interval": "Choose 15 to 300 seconds. Increase the interval if the logger misses updates."
+          "poll_interval": "Choose 15 to 300 seconds. Increase the interval if the logger misses updates.",
+          "timer_controls": "Experimental. Adds six number controls for Sunsynk timer power. Changing a value changes the inverter. Use only on a trusted network with one controller.",
+          "controls": "Choose only the settings you need. Each selection enables real changes on the inverter. Leave empty for no additional controls. Use one writer and check battery and export limits first."
         }
       }
     }
@@ -285,6 +289,232 @@
       },
       "use_timer": {
         "name": "Use timer"
+      }
+    },
+    "number": {
+      "prog1_power": {
+        "name": "Programme 1 power"
+      },
+      "prog2_power": {
+        "name": "Programme 2 power"
+      },
+      "prog3_power": {
+        "name": "Programme 3 power"
+      },
+      "prog4_power": {
+        "name": "Programme 4 power"
+      },
+      "prog5_power": {
+        "name": "Programme 5 power"
+      },
+      "prog6_power": {
+        "name": "Programme 6 power"
+      },
+      "prog1_capacity": {
+        "name": "Programme 1 target SOC"
+      },
+      "prog1_voltage": {
+        "name": "Programme 1 voltage"
+      },
+      "prog2_capacity": {
+        "name": "Programme 2 target SOC"
+      },
+      "prog2_voltage": {
+        "name": "Programme 2 voltage"
+      },
+      "prog3_capacity": {
+        "name": "Programme 3 target SOC"
+      },
+      "prog3_voltage": {
+        "name": "Programme 3 voltage"
+      },
+      "prog4_capacity": {
+        "name": "Programme 4 target SOC"
+      },
+      "prog4_voltage": {
+        "name": "Programme 4 voltage"
+      },
+      "prog5_capacity": {
+        "name": "Programme 5 target SOC"
+      },
+      "prog5_voltage": {
+        "name": "Programme 5 voltage"
+      },
+      "prog6_capacity": {
+        "name": "Programme 6 target SOC"
+      },
+      "prog6_voltage": {
+        "name": "Programme 6 voltage"
+      },
+      "grid_trickle_feed_power": {
+        "name": "Grid trickle feed power"
+      },
+      "max_solar_power": {
+        "name": "Max solar power"
+      },
+      "max_sell_power": {
+        "name": "Max sell power"
+      },
+      "gen_peak_shaving_power": {
+        "name": "Gen peak shaving power"
+      },
+      "grid_peak_shaving_power": {
+        "name": "Grid peak shaving power"
+      },
+      "grid_charge_battery_current": {
+        "name": "Grid charge battery current"
+      },
+      "battery_max_charge_current": {
+        "name": "Battery max charge current"
+      },
+      "battery_max_discharge_current": {
+        "name": "Battery max discharge current"
+      },
+      "battery_shutdown_capacity": {
+        "name": "Battery shutdown SOC"
+      },
+      "battery_restart_capacity": {
+        "name": "Battery restart SOC"
+      },
+      "battery_low_capacity": {
+        "name": "Battery low SOC"
+      },
+      "battery_equalization_voltage": {
+        "name": "Battery equalization voltage"
+      },
+      "battery_absorption_voltage": {
+        "name": "Battery absorption voltage"
+      },
+      "battery_float_voltage": {
+        "name": "Battery float voltage"
+      },
+      "battery_shutdown_voltage": {
+        "name": "Battery shutdown voltage"
+      },
+      "battery_restart_voltage": {
+        "name": "Battery restart voltage"
+      },
+      "battery_low_voltage": {
+        "name": "Battery low voltage"
+      }
+    },
+    "time": {
+      "prog1_time": {
+        "name": "Programme 1 start"
+      },
+      "prog2_time": {
+        "name": "Programme 2 start"
+      },
+      "prog3_time": {
+        "name": "Programme 3 start"
+      },
+      "prog4_time": {
+        "name": "Programme 4 start"
+      },
+      "prog5_time": {
+        "name": "Programme 5 start"
+      },
+      "prog6_time": {
+        "name": "Programme 6 start"
+      }
+    },
+    "select": {
+      "prog1_charge": {
+        "name": "Programme 1 charge source"
+      },
+      "prog1_mode": {
+        "name": "Programme 1 mode"
+      },
+      "prog2_charge": {
+        "name": "Programme 2 charge source"
+      },
+      "prog2_mode": {
+        "name": "Programme 2 mode"
+      },
+      "prog3_charge": {
+        "name": "Programme 3 charge source"
+      },
+      "prog3_mode": {
+        "name": "Programme 3 mode"
+      },
+      "prog4_charge": {
+        "name": "Programme 4 charge source"
+      },
+      "prog4_mode": {
+        "name": "Programme 4 mode"
+      },
+      "prog5_charge": {
+        "name": "Programme 5 charge source"
+      },
+      "prog5_mode": {
+        "name": "Programme 5 mode"
+      },
+      "prog6_charge": {
+        "name": "Programme 6 charge source"
+      },
+      "prog6_mode": {
+        "name": "Programme 6 mode"
+      },
+      "aux_port_usage": {
+        "name": "Auxiliary port"
+      },
+      "load_limit": {
+        "name": "Load limit"
+      },
+      "bms_protocol": {
+        "name": "BMS protocol"
+      }
+    },
+    "switch": {
+      "prog1_sell": {
+        "name": "Programme 1 sell"
+      },
+      "prog2_sell": {
+        "name": "Programme 2 sell"
+      },
+      "prog3_sell": {
+        "name": "Programme 3 sell"
+      },
+      "prog4_sell": {
+        "name": "Programme 4 sell"
+      },
+      "prog5_sell": {
+        "name": "Programme 5 sell"
+      },
+      "prog6_sell": {
+        "name": "Programme 6 sell"
+      },
+      "inverter_enabled": {
+        "name": "Inverter enabled"
+      },
+      "grid_charge_enabled": {
+        "name": "Grid charge enabled"
+      },
+      "priority_load": {
+        "name": "Priority load"
+      },
+      "solar_export": {
+        "name": "Solar export"
+      },
+      "use_timer": {
+        "name": "Use timer"
+      },
+      "peak_shaving": {
+        "name": "Peak shaving"
+      },
+      "gen_peak_shaving": {
+        "name": "Gen peak shaving"
+      },
+      "grid_peak_shaving": {
+        "name": "Grid peak shaving"
+      },
+      "grid_always_on": {
+        "name": "Grid always on"
+      }
+    },
+    "text": {
+      "date_time": {
+        "name": "Inverter local clock"
       }
     }
   },

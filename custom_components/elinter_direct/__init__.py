@@ -12,13 +12,21 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .api import CannotConnect, ElinterClient, WrongInverter
-from .const import DEFAULT_INTERVAL, DOMAIN
-from .profiles import PROFILES
-from .protocol import ProtocolError
+from .driver.api import CannotConnect, ElinterClient, WrongInverter
+from .driver.const import DEFAULT_INTERVAL, DOMAIN
+from .driver.profiles import PROFILES
+from .driver.protocol import ProtocolError
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
-PLATFORMS = [Platform.SENSOR, Platform.BINARY_SENSOR]
+PLATFORMS = [
+    Platform.SENSOR,
+    Platform.BINARY_SENSOR,
+    Platform.NUMBER,
+    Platform.SELECT,
+    Platform.SWITCH,
+    Platform.TEXT,
+    Platform.TIME,
+]
 RECOVERY_DELAYS = (5, 15)
 
 
@@ -33,7 +41,12 @@ class InverterCoordinator(DataUpdateCoordinator):
             model=profile.model,
             name=entry.title,
         )
-        self.client = ElinterClient(async_get_clientsession(hass), **entry.data)
+        self.client = ElinterClient(
+            async_get_clientsession(hass),
+            **entry.data,
+            controls=entry.options.get("controls", ()),
+            timer_controls=entry.options.get("timer_controls", False),
+        )
         self.interval = entry.options.get("poll_interval", DEFAULT_INTERVAL)
         self.failures = 0
         self.successful_polls = 0
@@ -46,6 +59,12 @@ class InverterCoordinator(DataUpdateCoordinator):
             update_interval=timedelta(seconds=self.interval),
             always_update=False,
         )
+
+    def apply_readback(self):
+        """Refresh dependent entities together without advancing the last full poll."""
+        values = PROFILES[self.client.model].decode(self.client.registers)
+        self.data = {**values, "last_report": self.data["last_report"]}
+        self.async_update_listeners()
 
     async def _async_update_data(self):
         issue_id = f"wrong_inverter_{self.config_entry.entry_id}"

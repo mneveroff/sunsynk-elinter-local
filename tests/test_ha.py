@@ -10,18 +10,20 @@ from unittest.mock import patch
 import yaml
 from homeassistant import bootstrap, config_entries, core, loader
 from homeassistant.helpers import issue_registry as ir
+from logger_sim import PAIR, Logger
 
-from custom_components.elinter_direct.api import (
+from custom_components.elinter_direct.diagnostics import (
+    async_get_config_entry_diagnostics,
+)
+from custom_components.elinter_direct.driver.api import (
     CannotConnect,
     ElinterClient,
     InvalidEnvelope,
     WrongInverter,
 )
-from custom_components.elinter_direct.const import DOMAIN, SOLARK, SUNSYNK
-from custom_components.elinter_direct.diagnostics import (
-    async_get_config_entry_diagnostics,
-)
-from custom_components.elinter_direct.profiles import PROFILES
+from custom_components.elinter_direct.driver.const import DOMAIN, SOLARK, SUNSYNK
+from custom_components.elinter_direct.driver.controls import CONTROLS, POWER_KEYS
+from custom_components.elinter_direct.driver.profiles import PROFILES
 
 
 class Setup(unittest.IsolatedAsyncioTestCase):
@@ -41,7 +43,7 @@ class Setup(unittest.IsolatedAsyncioTestCase):
                     for index, model in enumerate((SUNSYNK, SOLARK), 1):
                         data = PROFILES[model].decode(dict.fromkeys(range(316), 42))
                         data["last_report"] = datetime.now(UTC)
-                        snap.return_value = (model, data)
+                        snap.return_value = (PAIR if model == SUNSYNK else model, data)
                         form = await hass.config_entries.flow.async_init(
                             DOMAIN, context={"source": "user"}
                         )
@@ -141,14 +143,107 @@ class Setup(unittest.IsolatedAsyncioTestCase):
                         self.assertIsNone(registry.async_get_issue(DOMAIN, issue_id))
                         self.assertEqual(coordinator.failed_polls, 11)
                         self.assertEqual(coordinator.successful_polls, 3)
+                        self.assertFalse(hass.states.async_all("number"))
+                        if model == SUNSYNK:
+                            log = Logger()
+                            entry_title = entry.title
+
+                            async def simulate(client, expected_id=None, log=log):
+                                client._exchange = log.exchange
+                                return await client._read_snapshot(PAIR)
+
+                            snap.side_effect = simulate
+                            options = await hass.config_entries.options.async_init(
+                                entry.entry_id
+                            )
+                            result = await hass.config_entries.options.async_configure(
+                                options["flow_id"],
+                                {
+                                    "poll_interval": 30,
+                                    "timer_controls": True,
+                                    "controls": sorted(CONTROLS.keys() - POWER_KEYS),
+                                },
+                            )
+                            self.assertEqual(result["type"], "create_entry", result)
+                            await hass.async_block_till_done()
+                            self.assertEqual(entry_title, entry.title)
+                            platforms = ("number", "time", "select", "switch", "text")
+                            states = [
+                                s
+                                for kind in platforms
+                                for s in hass.states.async_all(kind)
+                            ]
+                            self.assertEqual(72, len(states), states)
+                            self.assertFalse(
+                                [
+                                    s
+                                    for s in states
+                                    if s.state in ("unknown", "unavailable")
+                                ]
+                            )
+                            for kind, action, part, payload, expected in [
+                                (
+                                    "number",
+                                    "set_value",
+                                    "programme_4_power",
+                                    {"value": 3999},
+                                    "3999",
+                                ),
+                                (
+                                    "time",
+                                    "set_value",
+                                    "programme_4_start",
+                                    {"time": "13:15:00"},
+                                    "13:15:00",
+                                ),
+                                (
+                                    "select",
+                                    "select_option",
+                                    "programme_4_charge_source",
+                                    {"option": "Allow Grid"},
+                                    "Allow Grid",
+                                ),
+                                ("switch", "turn_on", "programme_4_sell", {}, "on"),
+                                (
+                                    "text",
+                                    "set_value",
+                                    "inverter_local_clock",
+                                    {"value": "2026-02-02 22:10:00"},
+                                    "2026-02-02 22:10:00",
+                                ),
+                            ]:
+                                entity = next(
+                                    s.entity_id for s in states if part in s.entity_id
+                                )
+                                await hass.services.async_call(
+                                    kind,
+                                    action,
+                                    dict(entity_id=entity, **payload),
+                                    blocking=True,
+                                )
+                                self.assertEqual(
+                                    hass.states.get(entity).state, expected
+                                )
+                            self.assertEqual(len(log.writes), 5)
+                            snap.side_effect = None
+
                         options = await hass.config_entries.options.async_init(
                             entry.entry_id
                         )
                         await hass.config_entries.options.async_configure(
-                            options["flow_id"], {"poll_interval": 60}
+                            options["flow_id"],
+                            {
+                                "poll_interval": 60,
+                                **(
+                                    {"timer_controls": False, "controls": []}
+                                    if model == SUNSYNK
+                                    else {}
+                                ),
+                            },
                         )
                         await hass.async_block_till_done()
                         self.assertEqual(entry.runtime_data.interval, 60)
+                        self.assertFalse(hass.states.async_all("number"))
                         self.assertTrue(
                             await hass.config_entries.async_unload(entry.entry_id)
                         )

@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sunsynk-elinter-direct"
+version = "0.3.0"
+description = "Read a local E-Linter logger and verify optional Sunsynk controls"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE", "custom_components/elinter_direct/LICENSE-solark.txt"]
+requires-python = ">=3.11"
+dependencies = ["aiohttp>=3.12,<4"]
+
+[project.scripts]
+elinter = "elinter_direct.__main__:main"
+
+[tool.setuptools]
+packages = ["elinter_direct"]
+package-dir = {elinter_direct = "custom_components/elinter_direct/driver"}

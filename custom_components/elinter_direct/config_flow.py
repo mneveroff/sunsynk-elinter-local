@@ -13,10 +13,11 @@ from homeassistant.helpers.selector import (
     SelectSelectorMode,
 )
 
-from .api import CannotConnect, ElinterClient, WrongInverter
-from .const import DEFAULT_INTERVAL, DOMAIN
-from .profiles import PROFILES
-from .protocol import ProtocolError, normalize_host
+from .driver.api import CannotConnect, ElinterClient, WrongInverter
+from .driver.const import DEFAULT_INTERVAL, DOMAIN, SUNSYNK
+from .driver.controls import CONTROLS, POWER_KEYS
+from .driver.profiles import PROFILES
+from .driver.protocol import ProtocolError, normalize_host
 
 
 def number(lo, hi):
@@ -104,14 +105,42 @@ class DirectFlow(ConfigFlow, domain=DOMAIN):
 
 class DirectOptions(OptionsFlowWithReload):
     async def async_step_init(self, user_input=None):
+        entry = self.config_entry
+        supports_timer = entry.data["model"] == SUNSYNK
         if user_input is not None:
-            return self.async_create_entry(
-                data={"poll_interval": int(user_input["poll_interval"])}
+            data = {"poll_interval": int(user_input["poll_interval"])}
+            if supports_timer and user_input.get("timer_controls") is True:
+                data["timer_controls"] = True
+            if supports_timer:
+                selected = user_input.get("controls", [])
+                if selected:
+                    data["controls"] = list(selected)
+            return self.async_create_entry(data=data)
+        fields = {
+            vol.Required(
+                "poll_interval",
+                default=entry.options.get("poll_interval", DEFAULT_INTERVAL),
+            ): number(15, 300)
+        }
+        if supports_timer:
+            fields[
+                vol.Optional(
+                    "timer_controls", default=entry.options.get("timer_controls", False)
+                )
+            ] = bool
+            fields[
+                vol.Optional("controls", default=entry.options.get("controls", []))
+            ] = SelectSelector(
+                SelectSelectorConfig(
+                    options=[
+                        {"value": spec.key, "label": spec.name}
+                        for spec in sorted(
+                            CONTROLS.values(), key=lambda item: item.name
+                        )
+                        if spec.key not in POWER_KEYS
+                    ],
+                    multiple=True,
+                    mode=SelectSelectorMode.DROPDOWN,
+                )
             )
-        interval = self.config_entry.options.get("poll_interval", DEFAULT_INTERVAL)
-        return self.async_show_form(
-            step_id="init",
-            data_schema=vol.Schema(
-                {vol.Required("poll_interval", default=interval): number(15, 300)}
-            ),
-        )
+        return self.async_show_form(step_id="init", data_schema=vol.Schema(fields))

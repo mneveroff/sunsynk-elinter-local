@@ -8,7 +8,7 @@ from homeassistant.components.binary_sensor import (
 from homeassistant.const import EntityCategory
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .profiles import PROFILES
+from .driver.profiles import PROFILES
 
 PARALLEL_UPDATES = 0
 

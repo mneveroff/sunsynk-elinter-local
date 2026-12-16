@@ -4,7 +4,7 @@ import json
 import subprocess
 import sys
 
-from custom_components.elinter_direct.profiles import PROFILES, SUNSYNK
+from custom_components.elinter_direct.driver.profiles import PROFILES, SUNSYNK
 
 cases = []
 for direction in (-1, 1):
