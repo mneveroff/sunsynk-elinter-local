@@ -77,7 +77,7 @@ Changing their values sends commands to the inverter.
 
 <img src="options.png" alt="E-Linter settings with timer power enabled and Programme 4 start, target SOC and charge source selected" width="580">
 
-[Add the Programme 4 controls to your dashboard](../../examples/README.md#programme-4-controls).
+[See the device page with and without controls](../../README.md#optional-controls) or [add the Programme 4 controls to your dashboard](../../examples/README.md#programme-4-controls).
 
 Use whole watts from 1 W to the inverter rating.
 A slot with a zero power limit has no power control until the inverter reports a supported value.

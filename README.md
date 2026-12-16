@@ -63,7 +63,15 @@ On a supported single-phase Sunsynk, [choose the settings you need](docs/install
 For example, you can set the start time, power, target SOC and charge source for each of the six programmes.
 Direct reads back each change and leaves the existing sensors in place.
 
-Here’s one timer slot on a built-in Home Assistant card, with simulated values.
+Open the inverter device to see its readings under **Sensors**.
+If you enable controls, they appear under **Configuration** on the same page.
+This example uses a simulated logger.
+
+| Monitoring only | Six power limits and three extra controls for Programme 4 |
+| --- | --- |
+| <img src="docs/install/device-monitoring.png" width="340" alt="Sunsynk device showing battery charge power, current, temperature and state of charge"> | <img src="docs/install/device-controls.png" width="340" alt="Six power limits plus the charge source, start time and target SOC for Programme 4"> |
+
+You can also put one timer slot on a built-in Home Assistant card.
 [Use this card on your dashboard](examples/README.md#programme-4-controls).
 
 <img src="docs/programme-4.png" alt="Programme 4 controls for start time, power limit, target charge and charge source" width="564">
