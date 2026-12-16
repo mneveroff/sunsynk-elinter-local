@@ -71,6 +71,14 @@ Sol-Ark is read-only.
 5. Check each change on the inverter.
    If the outcome is unknown, check the setting before trying again.
 
+This example enables power limits for all six slots and three extra controls for Programme 4.
+Selecting controls makes them available in Home Assistant.
+Changing their values sends commands to the inverter.
+
+<img src="options.png" alt="E-Linter settings with timer power enabled and Programme 4 start, target SOC and charge source selected" width="580">
+
+[Add the Programme 4 controls to your dashboard](../../examples/README.md#programme-4-controls).
+
 Use whole watts from 1 W to the inverter rating.
 A slot with a zero power limit has no power control until the inverter reports a supported value.
 Use whole minutes for start times.

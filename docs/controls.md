@@ -8,6 +8,8 @@ Only enable settings you understand and can verify on your inverter.
 The limits in the driver do not account for your battery model, wiring or export agreement.
 Leave battery protection, BMS and grid settings alone unless you know the correct values for your installation.
 
+[See a dashboard example for one timer slot](../examples/README.md#programme-4-controls).
+
 ## What I tested
 
 I used a SYNK-5K-SG04LP1 and an AEMT-0005-01 on Ethernet.

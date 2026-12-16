@@ -63,6 +63,11 @@ On a supported single-phase Sunsynk, [choose the settings you need](docs/install
 For example, you can set the start time, power, target SOC and charge source for each of the six programmes.
 Direct reads back each change and leaves the existing sensors in place.
 
+Here’s one timer slot on a built-in Home Assistant card, with simulated values.
+[Use this card on your dashboard](examples/README.md#programme-4-controls).
+
+<img src="docs/programme-4.png" alt="Programme 4 controls for start time, power limit, target charge and charge source" width="564">
+
 I tested timer power on hardware with Direct.
 The [control list](docs/controls.md) explains which settings I checked through the same logger with a separate driver and which I tested in simulation.
 Sol-Ark is monitoring only.
