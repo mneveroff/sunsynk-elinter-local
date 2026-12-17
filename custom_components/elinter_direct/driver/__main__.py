@@ -91,7 +91,9 @@ async def run(args):
             raise ValueError("Invalid pairing file")
     keys = [args.key] if args.action == "set" else getattr(args, "control", [])
     async with logger_session() as session:
-        client = ElinterClient(session, args.host, args.model, args.unit, controls=keys)
+        client = ElinterClient(
+            session, args.host, args.model, args.unit, controls=keys, grouped=True
+        )
         if args.action == "pair":
             identity, _ = await client.snapshot()
             await asyncio.to_thread(save_pairing, args.pairing_file, identity)

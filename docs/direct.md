@@ -38,11 +38,22 @@ Each poll takes several seconds, so power readings can differ briefly as demand 
 The `slots` attribute includes the end time, power in watts, grid and generator charge flags and raw flags.
 **Use timer** shows whether the timer is enabled.
 **Inverter time** is the inverter’s local wall clock.
-**Last report** is the time Home Assistant finished a successful poll.
+**Last report** is the time Home Assistant finished a successful full poll.
 
 ## Recovery
 
-In Home Assistant, the default delay between polls is 30 seconds.
+With the default 30-second interval, Home Assistant refreshes Sunsynk power readings, battery readings and grid connection every 10 seconds.
+Every third read includes all readings, settings and fault codes.
+Select 5 seconds for faster live updates or 0 to disable extra reads.
+Other full intervals and Sol-Ark keep the configured delay after each full poll.
+The standalone client reads complete snapshots only.
+
+Direct checks the inverter identity every time.
+It reads three groups for a standard Sunsynk snapshot and two for live updates.
+Additional controls can require extra reads.
+If the logger rejects the address or length of a group, Direct uses smaller reads without extra live polls until reload.
+After a failed poll, recovery always starts with a full read.
+
 Direct asks the operating system for a local TCP port for each connection.
 It skips ports that Direct used in the last three minutes in the same process.
 The Ethernet logger tested here rejected connections on recently used ports.

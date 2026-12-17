@@ -1,7 +1,9 @@
 """Read local inverter measurements from an E-Linter logger."""
 
 import logging
-from datetime import timedelta
+from collections import deque
+from datetime import UTC, datetime, timedelta
+from time import monotonic
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
@@ -12,7 +14,7 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .driver.api import CannotConnect, ElinterClient, WrongInverter
-from .driver.const import DEFAULT_INTERVAL, DOMAIN
+from .driver.const import DEFAULT_INTERVAL, DOMAIN, SUNSYNK
 from .driver.profiles import PROFILES
 from .driver.protocol import ProtocolError
 from .driver.transport import logger_session
@@ -31,7 +33,7 @@ RECOVERY_DELAYS = (5, 15)
 
 
 class InverterCoordinator(DataUpdateCoordinator):
-    """Publish all sensors together after a successful read."""
+    """Refresh live power between complete snapshots on compatible loggers."""
 
     def __init__(self, hass, entry):
         profile = PROFILES[entry.data["model"]]
@@ -46,10 +48,17 @@ class InverterCoordinator(DataUpdateCoordinator):
         self.client = ElinterClient(
             session,
             **entry.data,
+            grouped=True,
             controls=entry.options.get("controls", ()),
             timer_controls=entry.options.get("timer_controls", False),
         )
         self.interval = entry.options.get("poll_interval", DEFAULT_INTERVAL)
+        self.live_interval = 0
+        if entry.data["model"] == SUNSYNK and self.interval == DEFAULT_INTERVAL:
+            self.live_interval = int(entry.options.get("live_interval", "10"))
+        self.next_full = 0.0
+        self.full_polls = 0
+        self.recent_reads = deque(maxlen=90)
         self.failures = 0
         self.successful_polls = 0
         self.failed_polls = 0
@@ -70,9 +79,18 @@ class InverterCoordinator(DataUpdateCoordinator):
 
     async def _async_update_data(self):
         issue_id = f"wrong_inverter_{self.config_entry.entry_id}"
+        start = monotonic()
+        previous = self.client.last_full
+        live = self.client.grouped and start < self.next_full - 1
         try:
-            _, values = await self.client.snapshot(self.config_entry.unique_id)
+            if live:
+                _, values = await self.client.snapshot(
+                    self.config_entry.unique_id, live=True
+                )
+            else:
+                _, values = await self.client.snapshot(self.config_entry.unique_id)
         except (CannotConnect, TimeoutError, ProtocolError, WrongInverter) as err:
+            self.next_full = 0.0
             self.failed_polls += 1
             if isinstance(err, WrongInverter):
                 ir.async_create_issue(
@@ -96,7 +114,19 @@ class InverterCoordinator(DataUpdateCoordinator):
         self.successful_polls += 1
         ir.async_delete_issue(self.hass, DOMAIN, issue_id)
         self.failures = 0
-        self.update_interval = timedelta(seconds=self.interval)
+        now = monotonic()
+        full = not live or self.client.last_full != previous
+        self.recent_reads.append(
+            (datetime.now(UTC).isoformat(timespec="milliseconds"), full)
+        )
+        if full:
+            self.full_polls += 1
+        delay = self.interval
+        if self.client.grouped and self.live_interval and self.client.last_full:
+            if full:
+                self.next_full = start + self.interval
+            delay = max(1, min(start + self.live_interval, self.next_full) - now)
+        self.update_interval = timedelta(seconds=delay)
         return values
 
 

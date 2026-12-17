@@ -110,6 +110,8 @@ class DirectOptions(OptionsFlowWithReload):
         supports_timer = entry.data["model"] == SUNSYNK
         if user_input is not None:
             data = {"poll_interval": int(user_input["poll_interval"])}
+            if supports_timer and "live_interval" in user_input:
+                data["live_interval"] = user_input["live_interval"]
             if supports_timer and user_input.get("timer_controls") is True:
                 data["timer_controls"] = True
             if supports_timer:
@@ -124,6 +126,15 @@ class DirectOptions(OptionsFlowWithReload):
             ): number(15, 300)
         }
         if supports_timer:
+            fields[
+                vol.Optional(
+                    "live_interval", default=entry.options.get("live_interval", "10")
+                )
+            ] = SelectSelector(
+                SelectSelectorConfig(
+                    options=["0", "5", "10"], mode=SelectSelectorMode.DROPDOWN
+                )
+            )
             fields[
                 vol.Optional(
                     "timer_controls", default=entry.options.get("timer_controls", False)

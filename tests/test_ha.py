@@ -39,6 +39,7 @@ class Setup(unittest.IsolatedAsyncioTestCase):
 
             await async_setup_component(hass, "network", {})
             try:
+                read = ElinterClient.snapshot
                 with patch.object(ElinterClient, "snapshot", autospec=True) as snap:
                     for index, model in enumerate((SUNSYNK, SOLARK), 1):
                         data = PROFILES[model].decode(dict.fromkeys(range(316), 42))
@@ -145,6 +146,39 @@ class Setup(unittest.IsolatedAsyncioTestCase):
                         self.assertEqual(coordinator.successful_polls, 3)
                         self.assertFalse(hass.states.async_all("number"))
                         if model == SUNSYNK:
+                            log = Logger()
+                            coordinator.client._exchange = log.exchange
+                            snap.side_effect = read
+                            with patch(
+                                "custom_components.elinter_direct.monotonic"
+                            ) as clock:
+                                for start, reads in (
+                                    (0, 3),
+                                    (10, 5),
+                                    (20, 7),
+                                    (30, 10),
+                                ):
+                                    clock.side_effect = [start, start + 1]
+                                    await coordinator.async_refresh()
+                                    self.assertTrue(coordinator.last_update_success)
+                                    self.assertEqual(log.reads, reads)
+                                    self.assertEqual(
+                                        coordinator.update_interval.total_seconds(), 9
+                                    )
+                                self.assertEqual(
+                                    [f for _, f in list(coordinator.recent_reads)[-4:]],
+                                    [True, False, False, True],
+                                )
+                                log.registers[184] = 150
+                                clock.side_effect = [40]
+                                await coordinator.async_refresh()
+                                self.assertFalse(coordinator.last_update_success)
+                                log.registers[184] = 70
+                                clock.side_effect = [45, 46]
+                                await coordinator.async_refresh()
+                                self.assertTrue(coordinator.last_update_success)
+                                self.assertTrue(coordinator.recent_reads[-1][1])
+                                self.assertEqual(log.reads, 15)
                             log = Logger()
                             entry_title = entry.title
 

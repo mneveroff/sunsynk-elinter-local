@@ -19,7 +19,7 @@ from custom_components.elinter_direct.driver.protocol import (
 class Reads(unittest.TestCase):
     def test_read_only(self):
         self.assertEqual(read_frame(1, 3, 5).hex(), "01030003000575c9")
-        for args in ((0, 3, 5), (248, 3, 5), (1, 0, 22), (1, 65535, 2)):
+        for args in ((0, 3, 5), (248, 3, 5), (1, 0, 126), (1, 65535, 2)):
             with self.assertRaises(ValueError):
                 read_frame(*args)
         for profile in PROFILES.values():

@@ -29,6 +29,10 @@ class UnsupportedRange(ProtocolError):
     pass
 
 
+class UnsupportedLength(ProtocolError):
+    pass
+
+
 def crc16(data: bytes) -> int:
     """CRC-16/MODBUS, with a zero residue when the checksum is included."""
     remainder = 0xFFFF
@@ -44,7 +48,7 @@ def crc16(data: bytes) -> int:
 def read_frame(address: int, start: int, count: int) -> bytes:
     if (
         address not in range(1, 248)
-        or count not in range(1, 22)
+        or count not in range(1, 126)
         or start < 0
         or start + count > 65536
     ):
@@ -62,6 +66,8 @@ def decode_response(frame: bytes, address: int, count: int) -> list[int]:
     if function == 0x83 and len(frame) == 5:
         if size == 2:
             raise UnsupportedRange("Illegal data address")
+        if size == 3:
+            raise UnsupportedLength("Illegal read length")
         raise ProtocolError(f"Register read refused ({size})")
     payload = memoryview(frame)[3:-2]
     if function != 3 or len(payload) != size or size != 2 * count:

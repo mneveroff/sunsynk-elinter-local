@@ -6,6 +6,10 @@ async def async_get_config_entry_diagnostics(hass, entry):
     return {
         "profile": entry.data["model"],
         "interval": coordinator.interval,
+        "grouped": coordinator.client.grouped,
+        "requests": coordinator.client.requests,
+        "full_polls": coordinator.full_polls,
+        "recent_reads": list(coordinator.recent_reads),
         "last_poll_ok": coordinator.last_update_success,
         "backoff_seconds": coordinator.update_interval.total_seconds(),
         "successful_polls": coordinator.successful_polls,

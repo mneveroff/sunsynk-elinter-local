@@ -23,6 +23,7 @@ from .controls import (
 from .profiles import PROFILES
 from .protocol import (
     ProtocolError,
+    UnsupportedLength,
     UnsupportedRange,
     crc16,
     decode_response,
@@ -88,6 +89,7 @@ class ElinterClient:
         *,
         port=80,
         delay=0.4,
+        grouped=False,
         timer_controls=False,
         controls=(),
         timeout=4,
@@ -104,6 +106,9 @@ class ElinterClient:
             POWER_KEYS if self.timer_controls else frozenset()
         )
         self.registers = {}
+        self.grouped = grouped and model == SUNSYNK
+        self.last_full = None
+        self.requests = 0
         self._extras = self._optional_ranges(PROFILES[model])
         self.model, self.address = model, address
         self.session, self.delay = session, delay
@@ -120,6 +125,7 @@ class ElinterClient:
         return decode_response(await self._exchange(request), self.address, count)
 
     async def _exchange(self, request: bytes) -> bytes:
+        self.requests += 1
         body = b'{"data":"' + request.hex(" ").upper().encode("ascii") + b'"}'
         try:
             async with self.session.post(
@@ -159,18 +165,23 @@ class ElinterClient:
                 self.retries += 1
         return await self._read(start, count)
 
-    async def snapshot(self, expected_id: str | None = None):
+    async def snapshot(self, expected_id: str | None = None, *, live=False):
         """Only return complete readings from the paired inverter."""
         async with self._lock, asyncio.timeout(POLL_TIMEOUT) as deadline:
             try:
+                if self.grouped:
+                    return await self._grouped_snapshot(expected_id, live)
                 expected_id = await self._identity(expected_id)
                 return await self._read_snapshot(expected_id)
             except LoggerBusy:
                 # A late busy period can leave too little time to re-read the whole set.
                 deadline.reschedule(deadline.when() + BUSY_GRACE)
                 await asyncio.sleep(5)
-            identity = await self._identity(expected_id)
-            result = await self._read_snapshot(identity)
+            if self.grouped:
+                result = await self._grouped_snapshot(expected_id, False)
+            else:
+                identity = await self._identity(expected_id)
+                result = await self._read_snapshot(identity)
             self.busy_recoveries += 1
             return result
 
@@ -180,6 +191,9 @@ class ElinterClient:
             if self.model == SUNSYNK
             else await self._read_block(3, 5)
         )
+        return self._check_identity(identity, expected_id)
+
+    def _check_identity(self, identity, expected_id):
         if self.model == SUNSYNK and identity[0] not in (3, 0x103):
             raise ProtocolError("Unexpected inverter type")
         serial = struct.pack(">5H", *identity[-5:]).strip(b"\x00 ")
@@ -206,11 +220,35 @@ class ElinterClient:
                 extras.append((index, 1))
         return (*profile.extras, *extras)
 
-    async def _read_snapshot(self, unique_id: str):
+    async def _grouped_snapshot(self, expected_id, live):
+        live = bool(live and expected_id and self.last_full and self.registers)
+        registers = self.registers.copy() if live else {}
+        try:
+            first = await self._read_block(0, 8 if live else 113, in_snapshot=True)
+            expected_id = self._check_identity(first[:8], expected_id)
+            registers.update(enumerate(first))
+            power = await self._read_block(150, 45, in_snapshot=True)
+            registers.update(enumerate(power, 150))
+            if not live:
+                settings = await self._read_block(204, 112, in_snapshot=True)
+                registers.update(enumerate(settings, 204))
+        except (UnsupportedRange, UnsupportedLength):
+            self.grouped = False
+            identity = await self._identity(expected_id)
+            return await self._read_snapshot(identity)
+
+        if live:
+            return self._commit_snapshot(expected_id, registers, True)
+        return await self._read_snapshot(expected_id, registers)
+
+    async def _read_snapshot(self, unique_id: str, registers=None):
         profile = PROFILES[self.model]
-        registers = {}
+        if registers is None:
+            registers = {}
         for start, count in (*profile.ranges, *self._extras):
-            if start in self.unsupported:
+            if start in self.unsupported or all(
+                i in registers for i in range(start, start + count)
+            ):
                 continue
             try:
                 words = await self._read_block(start, count, in_snapshot=True)
@@ -222,9 +260,14 @@ class ElinterClient:
             registers.update(enumerate(words, start))
         if self.model != SUNSYNK and registers[150] > 1800 and registers[151] < 500:
             raise ProtocolError("Expected a split-phase inverter")
-        values = profile.decode(registers)
+        return self._commit_snapshot(unique_id, registers, False)
+
+    def _commit_snapshot(self, unique_id, registers, live):
+        values = PROFILES[self.model].decode(registers)
         self.registers = registers
-        values["last_report"] = datetime.now(UTC)
+        if not live:
+            self.last_full = datetime.now(UTC)
+        values["last_report"] = self.last_full
         return unique_id, values
 
     def control_value(self, key):
@@ -300,6 +343,7 @@ class ElinterClient:
                 TimeoutError,
             ) as exc:
                 self.registers.clear()
+                self.last_full = None
                 raise Unconfirmed(
                     "Outcome unknown. Check the inverter before retrying"
                 ) from exc
