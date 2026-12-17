@@ -50,6 +50,7 @@ class WrongInverter(Exception):
 
 MAX_RESPONSE = 4096
 POLL_TIMEOUT = 40
+BUSY_GRACE = 20
 
 
 async def response_frame(response: aiohttp.ClientResponse) -> bytes:
@@ -142,12 +143,16 @@ class ElinterClient:
         finally:
             await asyncio.sleep(self.delay)
 
-    async def _read_block(self, start: int, count: int) -> list[int]:
+    async def _read_block(
+        self, start: int, count: int, *, in_snapshot: bool = False
+    ) -> list[int]:
         """Give a busy logger time to respond within the shared poll deadline."""
         for pause, busy_pause in ((1, 5), (3, 10)):
             try:
                 return await self._read(start, count)
             except (CannotConnect, InvalidEnvelope) as err:
+                if in_snapshot and isinstance(err, LoggerBusy):
+                    raise
                 await asyncio.sleep(
                     busy_pause if isinstance(err, LoggerBusy) else pause
                 )
@@ -156,18 +161,18 @@ class ElinterClient:
 
     async def snapshot(self, expected_id: str | None = None):
         """Only return complete readings from the paired inverter."""
-        async with self._lock, asyncio.timeout(POLL_TIMEOUT):
+        async with self._lock, asyncio.timeout(POLL_TIMEOUT) as deadline:
             try:
-                return await self._snapshot_once(expected_id)
+                expected_id = await self._identity(expected_id)
+                return await self._read_snapshot(expected_id)
             except LoggerBusy:
-                # Start over so readings from before and after a busy period never mix.
+                # A late busy period can leave too little time to re-read the whole set.
+                deadline.reschedule(deadline.when() + BUSY_GRACE)
                 await asyncio.sleep(5)
-            result = await self._snapshot_once(expected_id)
+            identity = await self._identity(expected_id)
+            result = await self._read_snapshot(identity)
             self.busy_recoveries += 1
             return result
-
-    async def _snapshot_once(self, expected_id: str | None):
-        return await self._read_snapshot(await self._identity(expected_id))
 
     async def _identity(self, expected_id: str | None) -> str:
         identity = (
@@ -208,7 +213,7 @@ class ElinterClient:
             if start in self.unsupported:
                 continue
             try:
-                words = await self._read_block(start, count)
+                words = await self._read_block(start, count, in_snapshot=True)
             except UnsupportedRange:
                 if (start, count) not in self._extras:
                     raise

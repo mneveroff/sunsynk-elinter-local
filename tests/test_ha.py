@@ -242,11 +242,15 @@ class Setup(unittest.IsolatedAsyncioTestCase):
                             },
                         )
                         await hass.async_block_till_done()
+                        self.assertTrue(coordinator.client.session.closed)
                         self.assertEqual(entry.runtime_data.interval, 60)
+                        active_session = entry.runtime_data.client.session
+                        self.assertFalse(active_session.closed)
                         self.assertFalse(hass.states.async_all("number"))
                         self.assertTrue(
                             await hass.config_entries.async_unload(entry.entry_id)
                         )
+                        self.assertTrue(active_session.closed)
             finally:
                 await hass.async_stop(force=True)
 

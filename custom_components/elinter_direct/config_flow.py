@@ -3,7 +3,6 @@
 import probatio as vol
 from homeassistant.config_entries import ConfigFlow, OptionsFlowWithReload
 from homeassistant.core import callback
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
     NumberSelector,
     NumberSelectorConfig,
@@ -18,6 +17,7 @@ from .driver.const import DEFAULT_INTERVAL, DOMAIN, SUNSYNK
 from .driver.controls import CONTROLS, POWER_KEYS
 from .driver.profiles import PROFILES
 from .driver.protocol import ProtocolError, normalize_host
+from .driver.transport import logger_session
 
 
 def number(lo, hi):
@@ -62,11 +62,12 @@ class DirectFlow(ConfigFlow, domain=DOMAIN):
                 }
                 if entry and data == entry.data:
                     return self.async_abort(reason="unchanged")
-                client = ElinterClient(async_get_clientsession(self.hass), **data)
                 try:
-                    unique_id, _ = await client.snapshot(
-                        entry.unique_id if entry else None
-                    )
+                    async with logger_session() as session:
+                        client = ElinterClient(session, **data)
+                        unique_id, _ = await client.snapshot(
+                            entry.unique_id if entry else None
+                        )
                 except (CannotConnect, TimeoutError):
                     errors["base"] = "cannot_connect"
                 except ProtocolError:

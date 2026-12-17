@@ -8,7 +8,6 @@ from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import issue_registry as ir
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
@@ -16,6 +15,7 @@ from .driver.api import CannotConnect, ElinterClient, WrongInverter
 from .driver.const import DEFAULT_INTERVAL, DOMAIN
 from .driver.profiles import PROFILES
 from .driver.protocol import ProtocolError
+from .driver.transport import logger_session
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 PLATFORMS = [
@@ -41,8 +41,10 @@ class InverterCoordinator(DataUpdateCoordinator):
             model=profile.model,
             name=entry.title,
         )
+        session = logger_session()
+        entry.async_on_unload(session.close)
         self.client = ElinterClient(
-            async_get_clientsession(hass),
+            session,
             **entry.data,
             controls=entry.options.get("controls", ()),
             timer_controls=entry.options.get("timer_controls", False),

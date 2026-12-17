@@ -43,11 +43,19 @@ The `slots` attribute includes the end time, power in watts, grid and generator 
 ## Recovery
 
 In Home Assistant, the default delay between polls is 30 seconds.
-Each poll has a 40 second deadline.
+Direct asks the operating system for a local TCP port for each connection.
+It skips ports that Direct used in the last three minutes in the same process.
+The Ethernet logger tested here rejected connections on recently used ports.
+This does not change network settings for other integrations.
+
+A normal poll has a 40-second deadline.
 If a request times out or the logger sends an invalid HTTP payload, Direct retries that register group twice, waiting one second and then three seconds.
-When the logger explicitly replies `busy`, Direct waits five seconds before the first retry and ten seconds before the second.
-If the last attempt for a group returns `busy`, Direct discards the partial readings and waits five seconds.
-It then checks the inverter identity and reads all groups again, once, within the original 40-second deadline.
+For identity and control checks, a `busy` reply delays the first retry by five seconds and the second by ten.
+If the logger replies `busy` during a data read, Direct immediately discards the partial set.
+It waits five seconds, checks the inverter identity and starts the full set again once.
+The same restart applies if the final identity attempt returns `busy`.
+Only this restart extends the deadline to 60 seconds from the start of the poll.
+It does not repeat a write.
 During that time Home Assistant keeps the last complete readings.
 Check Last report to see when they were collected.
 A bad frame or changed identity ends the poll.

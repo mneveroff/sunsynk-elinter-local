@@ -8,13 +8,12 @@ import re
 import sys
 from pathlib import Path
 
-import aiohttp
-
 from .api import CannotConnect, ElinterClient, WrongInverter
 from .const import SUNSYNK
 from .controls import CONTROLS, canonical
 from .profiles import PROFILES
 from .protocol import ProtocolError
+from .transport import logger_session
 
 
 def arguments(argv=None):
@@ -91,7 +90,7 @@ async def run(args):
         if not re.fullmatch("[a-f0-9]{64}", paired):
             raise ValueError("Invalid pairing file")
     keys = [args.key] if args.action == "set" else getattr(args, "control", [])
-    async with aiohttp.ClientSession() as session:
+    async with logger_session() as session:
         client = ElinterClient(session, args.host, args.model, args.unit, controls=keys)
         if args.action == "pair":
             identity, _ = await client.snapshot()

@@ -404,15 +404,20 @@ class Connection(unittest.IsolatedAsyncioTestCase):
             LoggerBusy,
         )
 
-        for errors in (
-            [LoggerBusy(), LoggerBusy(), LoggerBusy()],
-            [CannotConnect(), CannotConnect(), LoggerBusy()],
+        for errors, batch_attempts in (
+            ([LoggerBusy()], 1),
+            ([LoggerBusy(), LoggerBusy(), LoggerBusy()], 1),
+            ([CannotConnect(), CannotConnect(), LoggerBusy()], 3),
         ):
             client = ElinterClient(None, "192.0.2.1")
             identities = 0
+            calls = []
 
-            async def read(start, count, errors=errors):
+            async def read(start, count, errors=errors, calls=calls):
                 nonlocal identities
+                calls.append(start)
+                if start == 0 and identities and errors:
+                    raise errors.pop(0)
                 if start == 0:
                     identities += 1
                     return [3, 0, 0, *struct.unpack(">5H", b"TESTABC123")]
@@ -425,7 +430,8 @@ class Connection(unittest.IsolatedAsyncioTestCase):
                 "custom_components.elinter_direct.driver.api.asyncio.sleep"
             ) as wait:
                 _, values = await client.snapshot()
-            self.assertEqual(wait.await_args_list[-1].args, (5,))
+            wait.assert_any_await(5)
+            self.assertEqual(calls[calls.index(230) + batch_attempts], 0)
             self.assertEqual(identities, 2)
             self.assertEqual(values["battery_soc"], 2)
             self.assertEqual(client.busy_recoveries, 1)
@@ -468,7 +474,7 @@ class Connection(unittest.IsolatedAsyncioTestCase):
             await client.snapshot(sha256(b"TESTABC123").hexdigest())
         self.assertEqual(client.busy_recoveries, 0)
 
-    async def test_busy_pause_obeys_original_deadline(self):
+    async def test_busy_pause_obeys_extended_deadline(self):
         from unittest.mock import patch
 
         from custom_components.elinter_direct.driver.api import LoggerBusy
@@ -476,9 +482,37 @@ class Connection(unittest.IsolatedAsyncioTestCase):
         client = ElinterClient(None, "192.0.2.1")
         client._read_block = AsyncMock(side_effect=LoggerBusy())
         with (
+            patch("custom_components.elinter_direct.driver.api.BUSY_GRACE", 0.01),
             patch("custom_components.elinter_direct.driver.api.POLL_TIMEOUT", 0.01),
             self.assertRaises(TimeoutError),
         ):
             await client.snapshot()
         self.assertFalse(client._lock.locked())
         self.assertEqual(client._read_block.await_count, 1)
+
+    async def test_recovery_budget_only_after_explicit_busy(self):
+        from unittest.mock import MagicMock, patch
+
+        from custom_components.elinter_direct.driver.api import LoggerBusy
+
+        client = ElinterClient(None, "192.0.2.1")
+        client._identity = AsyncMock(return_value="first")
+        client._read_snapshot = AsyncMock(side_effect=[LoggerBusy(), ("first", {})])
+        deadline = MagicMock()
+        deadline.when.return_value = 140
+        with (
+            patch(
+                "custom_components.elinter_direct.driver.api.asyncio.timeout"
+            ) as timeout,
+            patch("custom_components.elinter_direct.driver.api.asyncio.sleep"),
+        ):
+            timeout.return_value.__aenter__.return_value = deadline
+            await client.snapshot()
+            timeout.assert_called_once_with(40)
+            deadline.reschedule.assert_called_once_with(160)
+            client._identity.assert_awaited_with("first")
+            deadline.reset_mock()
+            client._read_snapshot.side_effect = ProtocolError()
+            with self.assertRaises(ProtocolError):
+                await client.snapshot()
+            deadline.reschedule.assert_not_called()
