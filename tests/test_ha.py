@@ -169,16 +169,31 @@ class Setup(unittest.IsolatedAsyncioTestCase):
                                     [f for _, f in list(coordinator.recent_reads)[-4:]],
                                     [True, False, False, True],
                                 )
+                                # A callback 1.7 seconds early must replace the full read,
+                                # not add an extra live read just before it.
+                                for start, delay in (
+                                    (39.5, 9.5),
+                                    (49.5, 9.5),
+                                    (58.3, 10.7),
+                                ):
+                                    clock.side_effect = [start, start + 1]
+                                    await coordinator.async_refresh()
+                                    self.assertAlmostEqual(
+                                        coordinator.update_interval.total_seconds(),
+                                        delay,
+                                    )
+                                self.assertTrue(coordinator.recent_reads[-1][1])
+                                self.assertEqual(log.reads, 17)
                                 log.registers[184] = 150
-                                clock.side_effect = [40]
+                                clock.side_effect = [70]
                                 await coordinator.async_refresh()
                                 self.assertFalse(coordinator.last_update_success)
                                 log.registers[184] = 70
-                                clock.side_effect = [45, 46]
+                                clock.side_effect = [75, 76]
                                 await coordinator.async_refresh()
                                 self.assertTrue(coordinator.last_update_success)
                                 self.assertTrue(coordinator.recent_reads[-1][1])
-                                self.assertEqual(log.reads, 15)
+                                self.assertEqual(log.reads, 22)
                             log = Logger()
                             entry_title = entry.title
 

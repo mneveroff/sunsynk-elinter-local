@@ -81,7 +81,7 @@ class InverterCoordinator(DataUpdateCoordinator):
         issue_id = f"wrong_inverter_{self.config_entry.entry_id}"
         start = monotonic()
         previous = self.client.last_full
-        live = self.client.grouped and start < self.next_full - 1
+        live = self.client.grouped and start < self.next_full - self.live_interval / 2
         try:
             if live:
                 _, values = await self.client.snapshot(
@@ -123,9 +123,19 @@ class InverterCoordinator(DataUpdateCoordinator):
             self.full_polls += 1
         delay = self.interval
         if self.client.grouped and self.live_interval and self.client.last_full:
+            # HA rounds timers to a whole second. Keep each slot on the same grid.
+            half = self.live_interval / 2
             if full:
-                self.next_full = start + self.interval
-            delay = max(1, min(start + self.live_interval, self.next_full) - now)
+                if self.next_full and abs(start - self.next_full) < half:
+                    self.next_full += self.interval
+                else:
+                    self.next_full = start + self.interval
+                if self.next_full < now + half:
+                    self.next_full = now + self.interval
+            target = self.next_full
+            while target - self.live_interval >= now + half:
+                target -= self.live_interval
+            delay = max(1, target - now)
         self.update_interval = timedelta(seconds=delay)
         return values
 
