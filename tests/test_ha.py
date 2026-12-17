@@ -10,6 +10,7 @@ from unittest.mock import patch
 import yaml
 from homeassistant import bootstrap, config_entries, core, loader
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.event import async_track_state_change_event
 from logger_sim import PAIR, Logger
 
 from custom_components.elinter_direct.diagnostics import (
@@ -184,17 +185,40 @@ class Setup(unittest.IsolatedAsyncioTestCase):
                                     )
                                 self.assertTrue(coordinator.recent_reads[-1][1])
                                 self.assertEqual(log.reads, 17)
+                                entity = "sensor.sunsynk_e_linter_direct_inverter_time"
+                                times = [hass.states.get(entity).state]
+
+                                @core.callback
+                                def track_time(event, times=times):
+                                    if new := event.data["new_state"]:
+                                        times.append(new.state)
+
+                                remove = async_track_state_change_event(
+                                    hass, entity, track_time
+                                )
                                 log.registers[184] = 150
                                 clock.side_effect = [70]
                                 await coordinator.async_refresh()
                                 self.assertFalse(coordinator.last_update_success)
                                 log.registers[184] = 70
+                                log.registers[24] = 0x0A05
                                 clock.side_effect = [75, 76]
                                 await coordinator.async_refresh()
                                 self.assertTrue(coordinator.last_update_success)
                                 self.assertTrue(coordinator.recent_reads[-1][1])
                                 self.assertEqual(log.reads, 22)
+                            await hass.async_block_till_done()
+                            self.assertEqual(
+                                times,
+                                [
+                                    "2026-01-02 03:04:05",
+                                    "unavailable",
+                                    "2026-01-02 03:10:05",
+                                ],
+                            )
+                            times.clear()
                             log = Logger()
+                            log.registers[24] = 0x1005
                             entry_title = entry.title
 
                             async def simulate(client, expected_id=None, log=log):
@@ -215,6 +239,11 @@ class Setup(unittest.IsolatedAsyncioTestCase):
                             )
                             self.assertEqual(result["type"], "create_entry", result)
                             await hass.async_block_till_done()
+                            remove()
+                            self.assertEqual(
+                                [t for t in times if t != "unavailable"],
+                                ["2026-01-02 03:16:05"],
+                            )
                             self.assertEqual(entry_title, entry.title)
                             platforms = ("number", "time", "select", "switch", "text")
                             states = [
