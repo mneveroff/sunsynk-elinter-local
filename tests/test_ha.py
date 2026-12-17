@@ -1,5 +1,6 @@
 """Exercise both profiles with a real, temporary HA registry and simulated data."""
 
+import asyncio
 import re
 import tempfile
 import unittest
@@ -20,6 +21,7 @@ from custom_components.elinter_direct.driver.api import (
     CannotConnect,
     ElinterClient,
     InvalidEnvelope,
+    LoggerBusy,
     WrongInverter,
 )
 from custom_components.elinter_direct.driver.const import DOMAIN, SOLARK, SUNSYNK
@@ -259,6 +261,9 @@ class Setup(unittest.IsolatedAsyncioTestCase):
                                     if s.state in ("unknown", "unavailable")
                                 ]
                             )
+                            await self.check_busy(
+                                hass, entry, snap, simulate, states, log
+                            )
                             for kind, action, part, payload, expected in [
                                 (
                                     "number",
@@ -331,6 +336,100 @@ class Setup(unittest.IsolatedAsyncioTestCase):
                         self.assertTrue(active_session.closed)
             finally:
                 await hass.async_stop(force=True)
+
+    async def check_busy(self, hass, entry, snap, simulate, controls, log):
+        coord = entry.runtime_data
+        report = "sensor.sunsynk_e_linter_direct_last_report"
+        grid = "binary_sensor.sunsynk_e_linter_direct_grid_connected"
+        previous = hass.states.get(report)
+        previous_grid = hass.states.get(grid).state
+        reads = list(coord.recent_reads)
+        snap.side_effect = LoggerBusy("busy")
+        await coord.async_refresh()
+        self.assertEqual(hass.states.get(report), previous)
+        self.assertEqual(hass.states.get(grid).state, previous_grid)
+        self.assertEqual(list(coord.recent_reads), reads)
+        self.assertEqual(coord.update_interval.total_seconds(), 5)
+        diag = await async_get_config_entry_diagnostics(hass, entry)
+        self.assertFalse(diag["last_poll_ok"])
+        self.assertTrue(diag["holding_readings"])
+        self.assertEqual(diag["failed_polls"], 1)
+        self.assertEqual(diag["held_polls"], 1)
+        self.assertTrue(
+            all(hass.states.get(s.entity_id).state == "unavailable" for s in controls)
+        )
+        power = next(
+            s.entity_id for s in controls if "programme_4_power" in s.entity_id
+        )
+        with patch.object(coord.client, "set_control") as write:
+            await hass.services.async_call(
+                "number",
+                "set_value",
+                {"entity_id": power, "value": 3999},
+                blocking=True,
+            )
+        write.assert_not_awaited()
+        self.assertFalse(log.writes)
+        expiry = coord._busy_expiry
+        self.assertAlmostEqual(expiry.when() - coord.last_read, 60)
+        await coord.async_refresh()
+        self.assertIs(expiry, coord._busy_expiry)
+        self.assertEqual(coord.update_interval.total_seconds(), 15)
+        snap.side_effect = simulate
+        await coord.async_refresh()
+        self.assertTrue(expiry.cancelled())
+        self.assertTrue(coord.recent_reads[-1][1])
+        self.assertTrue(
+            all(hass.states.get(s.entity_id).state != "unavailable" for s in controls)
+        )
+
+        # A real error ends the grace period. A later busy reply cannot restore it.
+        snap.side_effect = LoggerBusy("busy")
+        await coord.async_refresh()
+        snap.side_effect = CannotConnect("disconnected")
+        await coord.async_refresh()
+        self.assertEqual(hass.states.get(report).state, "unavailable")
+        snap.side_effect = LoggerBusy("busy")
+        await coord.async_refresh()
+        self.assertEqual(hass.states.get(report).state, "unavailable")
+        snap.side_effect = simulate
+        await coord.async_refresh()
+
+        # A busy response after a long pause must not revive old readings.
+        coord.last_read = hass.loop.time() - 61
+        snap.side_effect = LoggerBusy("busy")
+        await coord.async_refresh()
+        self.assertFalse(coord.holding_readings)
+        self.assertEqual(hass.states.get(report).state, "unavailable")
+        snap.side_effect = simulate
+        await coord.async_refresh()
+
+        # Expire at the original deadline even if a retry is still in flight.
+        coord.last_read = hass.loop.time() - 59.95
+        snap.side_effect = LoggerBusy("busy")
+        await coord.async_refresh()
+        self.assertTrue(coord.holding_readings)
+        started = asyncio.Event()
+        resume = asyncio.Event()
+
+        async def slow(client, expected_id):
+            started.set()
+            await resume.wait()
+            return await simulate(client, expected_id)
+
+        snap.side_effect = slow
+        retry = asyncio.create_task(coord.async_refresh())
+        try:
+            await asyncio.wait_for(started.wait(), 2)
+            await asyncio.sleep(0.1)
+            self.assertEqual(hass.states.get(report).state, "unavailable")
+            self.assertFalse(coord.holding_readings)
+        finally:
+            resume.set()
+            await retry
+        self.assertTrue(coord.last_update_success)
+        self.assertNotEqual(hass.states.get(report).state, "unavailable")
+        snap.side_effect = simulate
 
     def check_examples(self, entities):
         for example in (Path(__file__).resolve().parents[1] / "examples").glob(

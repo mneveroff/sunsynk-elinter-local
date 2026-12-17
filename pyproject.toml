@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "sunsynk-elinter-direct"
-version = "0.3.2b2"
+version = "0.3.2b3"
 description = "Read a local E-Linter logger and verify optional Sunsynk controls"
 readme = "README.md"
 license = "MIT"

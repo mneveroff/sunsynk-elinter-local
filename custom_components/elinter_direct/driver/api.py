@@ -93,6 +93,7 @@ class ElinterClient:
         timer_controls=False,
         controls=(),
         timeout=4,
+        on_snapshot_busy=None,
     ):
         self.host = normalize_host(host)
         if model not in PROFILES:
@@ -112,6 +113,7 @@ class ElinterClient:
         self._extras = self._optional_ranges(PROFILES[model])
         self.model, self.address = model, address
         self.session, self.delay = session, delay
+        self.on_snapshot_busy = on_snapshot_busy
         self.timeout = aiohttp.ClientTimeout(total=timeout)
         self.unsupported = set()
         self.retries = 0
@@ -174,6 +176,8 @@ class ElinterClient:
                 expected_id = await self._identity(expected_id)
                 return await self._read_snapshot(expected_id)
             except LoggerBusy:
+                if self.on_snapshot_busy is not None:
+                    self.on_snapshot_busy()
                 # A late busy period can leave too little time to re-read the whole set.
                 deadline.reschedule(deadline.when() + BUSY_GRACE)
                 await asyncio.sleep(5)
@@ -283,13 +287,15 @@ class ElinterClient:
         timer_power_frame(self.address, slot, watts)
         return await self.set_control(expected_id, f"prog{slot}_power", watts, previous)
 
-    async def set_control(self, expected_id, key, value, previous):
+    async def set_control(self, expected_id, key, value, previous, *, ready=None):
         """Serialize the complete transaction. Recheck limits and never replay a write."""
         key = canonical(key)
         if self.model != SUNSYNK or key not in self.enabled or not expected_id:
             raise PermissionError("Control is disabled or the inverter is not paired")
         control = CONTROLS[key]
         async with self._lock:
+            if ready is not None and not ready():
+                raise PermissionError("Waiting for a fresh inverter reading")
             await self._identity(expected_id)
             reg = dict(enumerate(await self._read_block(16, 2), 16))
             watts = rating(reg)

@@ -49,7 +49,11 @@ class ControlEntity(CoordinatorEntity):
 
     @property
     def available(self):
-        return super().available and self.current is not None
+        return (
+            super().available
+            and not self.coordinator.holding_readings
+            and self.current is not None
+        )
 
     async def change(self, value):
         coord = self.coordinator
@@ -64,7 +68,11 @@ class ControlEntity(CoordinatorEntity):
             )
         try:
             await coord.client.set_control(
-                entry.unique_id, self.spec.key, value, self.current
+                entry.unique_id,
+                self.spec.key,
+                value,
+                self.current,
+                ready=lambda: self.available and entry.runtime_data is coord,
             )
         except Unconfirmed as err:
             coord.async_update_listeners()

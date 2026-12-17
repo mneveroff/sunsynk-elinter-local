@@ -13,7 +13,7 @@ from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .driver.api import CannotConnect, ElinterClient, WrongInverter
+from .driver.api import CannotConnect, ElinterClient, LoggerBusy, WrongInverter
 from .driver.const import DEFAULT_INTERVAL, DOMAIN, SUNSYNK
 from .driver.profiles import PROFILES
 from .driver.protocol import ProtocolError
@@ -30,6 +30,7 @@ PLATFORMS = [
     Platform.TIME,
 ]
 RECOVERY_DELAYS = (5, 15)
+BUSY_HOLD_SECONDS = 60
 
 
 class InverterCoordinator(DataUpdateCoordinator):
@@ -49,6 +50,7 @@ class InverterCoordinator(DataUpdateCoordinator):
             session,
             **entry.data,
             grouped=True,
+            on_snapshot_busy=self._hold_readings,
             controls=entry.options.get("controls", ()),
             timer_controls=entry.options.get("timer_controls", False),
         )
@@ -57,6 +59,10 @@ class InverterCoordinator(DataUpdateCoordinator):
         if entry.data["model"] == SUNSYNK and self.interval == DEFAULT_INTERVAL:
             self.live_interval = int(entry.options.get("live_interval", "10"))
         self.next_full = 0.0
+        self.last_read = None
+        self._busy_expiry = None
+        self.held_polls = 0
+        entry.async_on_unload(self._cancel_hold)
         self.full_polls = 0
         self.recent_reads = deque(maxlen=90)
         self.failures = 0
@@ -70,6 +76,33 @@ class InverterCoordinator(DataUpdateCoordinator):
             update_interval=timedelta(seconds=self.interval),
             always_update=False,
         )
+
+    @property
+    def holding_readings(self):
+        return self._busy_expiry is not None
+
+    def _cancel_hold(self):
+        if self._busy_expiry is not None:
+            self._busy_expiry.cancel()
+            self._busy_expiry = None
+
+    def _expire_hold(self):
+        self._busy_expiry = None
+        self.async_set_update_error(UpdateFailed("Logger still busy. Readings expired"))
+
+    def _hold_readings(self):
+        if not self.last_update_success or self.last_read is None:
+            return False
+        deadline = self.last_read + BUSY_HOLD_SECONDS
+        if self.hass.loop.time() >= deadline:
+            self._cancel_hold()
+            self._expire_hold()
+            return False
+        if not self.holding_readings:
+            self._busy_expiry = self.hass.loop.call_at(deadline, self._expire_hold)
+            if self.client.enabled:
+                self.async_update_listeners()
+        return True
 
     def apply_readback(self):
         """Refresh dependent entities together without advancing the last full poll."""
@@ -110,7 +143,13 @@ class InverterCoordinator(DataUpdateCoordinator):
                 delay = min(300, self.interval * 2**exponent)
             self.failures += 1
             self.update_interval = timedelta(seconds=delay)
+            if isinstance(err, LoggerBusy) and self._hold_readings():
+                self.held_polls += 1
+                return self.data
+            self._cancel_hold()
             raise UpdateFailed(str(err) or "Logger read timed out") from err
+        self._cancel_hold()
+        self.last_read = self.hass.loop.time()
         self.successful_polls += 1
         ir.async_delete_issue(self.hass, DOMAIN, issue_id)
         self.failures = 0

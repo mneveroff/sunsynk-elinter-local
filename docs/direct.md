@@ -70,10 +70,18 @@ It does not repeat a write.
 During that time Home Assistant keeps the last complete readings.
 Check Last report to see when they were collected.
 A bad frame or changed identity ends the poll.
-After a failed poll, entities become unavailable and Direct tries a fresh poll after five seconds.
+If the logger replies `busy`, Home Assistant keeps the last sensor readings for up to 60 seconds from the last successful live or full read.
+Retries do not extend this deadline or change **Last report**, which records the last full read.
+Controls stay unavailable until a fresh full read succeeds.
+If the deadline passes or a poll fails for another reason, the readings become unavailable.
+Direct never restores old readings after an outage.
+
+After a failed poll, Direct tries a full read after five seconds.
 If the next poll also fails, Direct waits 15 seconds before trying again.
 Further failures use the configured interval, then double it on each failure up to five minutes.
 Diagnostics count successful polls, failed polls, busy responses and individual retries since the integration loaded.
+A failed poll still counts as a failure while the last readings are visible.
+`holding_readings` shows whether the grace period is active and `held_polls` counts failed polls covered by it.
 `busy_recoveries` counts complete polls that succeeded after this restart.
 If another inverter answers, Home Assistant also raises a repair notice.
 A complete poll restores the normal delay.

@@ -1,7 +1,7 @@
 """Grouped reads must preserve identity, control values and full timestamps."""
 
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from logger_sim import PAIR, Logger
 
@@ -75,13 +75,25 @@ class Grouped(unittest.IsolatedAsyncioTestCase):
 
     async def test_busy_restarts_with_complete_data(self):
         await self.client.snapshot(PAIR)
+        self.client.on_snapshot_busy = Mock()
         self.log.busy_at = {5}
         self.log.registers[256] = 3700
         with patch("asyncio.sleep"):
             _, data = await self.client.snapshot(PAIR, live=True)
+        self.client.on_snapshot_busy.assert_called_once_with()
         self.assertEqual(self.log.reads, 8)
         self.assertEqual(self.client.busy_recoveries, 1)
         self.assertEqual(data["timer"][0]["power_w"], 3700)
+
+    async def test_recheck_controls_after_waiting_for_poll(self):
+        client = self.reader(grouped=True, timer_controls=True)
+        await client.snapshot(PAIR)
+        with self.assertRaises(PermissionError):
+            await client.set_control(
+                PAIR, "prog1_power", 3900, 4000, ready=lambda: False
+            )
+        self.assertFalse(self.log.writes)
+        self.assertEqual(self.log.reads, 3)
 
     async def test_reject_invalid_data_and_identity(self):
         await self.client.snapshot(PAIR)
