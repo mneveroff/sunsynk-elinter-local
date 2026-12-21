@@ -10,13 +10,35 @@ Leave battery protection, BMS and grid settings alone unless you know the correc
 
 [See a dashboard example for one timer slot](../examples/README.md#programme-4-controls).
 
+## Daily clock sync
+
+If the inverter clock drifts, the charging schedule can start early or late.
+Check the time zone under **Settings → System → General** in Home Assistant.
+Use one clock writer.
+Turn off any other clock sync before enabling this option.
+
+Open **Settings → Devices & services → E-Linter Direct**, select the gear and turn on **Sync inverter clock daily**.
+This option is off by default and works on supported single-phase Sunsynk inverters.
+It authorises clock changes only.
+You can leave the manual clock control and all other controls off.
+
+At noon local time, Direct checks the paired inverter and reads its clock.
+If the difference exceeds 30 seconds in either direction, Direct sets the clock to Home Assistant local time and reads it back.
+This includes changes to daylight saving time.
+If Home Assistant is offline or the inverter is unavailable, the next check is at noon the following day.
+Saving options or restarting Home Assistant never triggers a correction.
+
+In the integration diagnostics, `last_clock_check` shows the date, outcome and duration of the latest check since setup.
+If the outcome is `unconfirmed`, check the clock on the inverter.
+Direct never resends the same write.
+
 ## What I tested
 
 I used a SYNK-5K-SG04LP1 and an AEMT-0005-01 on Ethernet.
 
 - With Direct I changed one inactive timer power limit by 1 W and confirmed the change and restoration over wired Modbus.
 - With a [separate driver for the Sunsynk multi add-on](https://github.com/kellerza/sunsynk/pull/724) I verified timer start, power, target SOC, charge source and grid charge current on the same hardware.
-- I tested all 72 settings with a simulated logger.
+- I tested all 72 settings and daily clock sync with a simulated logger.
   This checks the commands and readback behaviour, but cannot establish which settings your firmware accepts.
 
 ## How settings work

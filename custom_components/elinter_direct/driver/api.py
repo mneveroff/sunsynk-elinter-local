@@ -12,6 +12,7 @@ import aiohttp
 
 from .const import SUNSYNK
 from .controls import (
+    CLOCK,
     CONTROLS,
     POWER_KEYS,
     Unconfirmed,
@@ -53,6 +54,7 @@ class WrongInverter(Exception):
 MAX_RESPONSE = 4096
 POLL_TIMEOUT = 40
 BUSY_GRACE = 20
+CLOCK_DRIFT_SECONDS = 30
 
 
 async def response_frame(response: aiohttp.ClientResponse) -> bytes:
@@ -91,6 +93,7 @@ class ElinterClient:
         port=80,
         delay=0.4,
         grouped=False,
+        sync_clock=False,
         timer_controls=False,
         controls=(),
         timeout=4,
@@ -100,6 +103,7 @@ class ElinterClient:
         if model not in PROFILES:
             raise ValueError("Unsupported model")
         read_frame(address, 3, 5)  # Validate the address before any I/O.
+        self.clock_sync_enabled = sync_clock is True and model == SUNSYNK
         self.timer_controls = timer_controls is True and model == SUNSYNK
         enabled = {canonical(key) for key in controls} if model == SUNSYNK else set()
         if not enabled <= CONTROLS.keys():
@@ -328,38 +332,64 @@ class ElinterClient:
             if all(reg[control.register + i] == word for i, word in enumerate(words)):
                 self.registers.update(reg)
                 return True
-            frame = control_frame(self.address, control, words)
-            sent = monotonic()
+            return await self._write_verified(expected_id, control, words, reg)
+
+    async def sync_clock(self, expected_id, now, *, ready) -> int:
+        """Check fresh local time under the transaction lock. Return signed drift."""
+        if not self.clock_sync_enabled or not expected_id:
+            raise PermissionError(
+                "Daily sync is disabled or the inverter is not paired"
+            )
+        control = CONTROLS["date_time"]
+        async with self._lock:
+            if not ready():
+                raise PermissionError("Waiting for a fresh inverter reading")
+            await self._identity(expected_id)
+            reg = dict(enumerate(await self._read_block(16, 2), 16))
+            rating(reg)
+            current = clock_value(
+                await self._read_block(control.register, control.size)
+            )
+            local = now().replace(tzinfo=None, microsecond=0)
+            drift = int((local - current).total_seconds())
+            if abs(drift) > CLOCK_DRIFT_SECONDS:
+                if not ready():
+                    raise PermissionError("Clock sync no longer active")
+                words = control.encode(local.strftime(CLOCK), reg)
+                await self._write_verified(expected_id, control, words, reg)
+            return drift
+
+    async def _write_verified(self, expected_id, control, words, reg):
+        frame = control_frame(self.address, control, words)
+        sent = monotonic()
+        try:
             try:
-                try:
-                    ack = await self._exchange(frame)
-                    acknowledged = (
-                        len(ack) == 8 and ack[:6] == frame[:6] and not crc16(ack)
-                    )
-                except (CannotConnect, ProtocolError):
-                    acknowledged = False
-                if not acknowledged:
-                    await asyncio.sleep(1)
-                await self._identity(expected_id)
-                actual = tuple(await self._read_block(control.register, control.size))
-                matches = actual == words
-                if control.platform == "text":
-                    drift = (clock_value(actual) - clock_value(words)).total_seconds()
-                    matches = 0 <= drift <= monotonic() - sent + 1
-                if not matches:
-                    raise ProtocolError("Readback differs")
-            except (
-                CannotConnect,
-                ProtocolError,
-                WrongInverter,
-                ValueError,
-                TimeoutError,
-            ) as exc:
-                self.registers.clear()
-                self.last_full = None
-                raise Unconfirmed(
-                    "Outcome unknown. Check the inverter before retrying"
-                ) from exc
-            reg.update(enumerate(actual, control.register))
-            self.registers.update(reg)
-            return acknowledged
+                ack = await self._exchange(frame)
+                acknowledged = len(ack) == 8 and ack[:6] == frame[:6] and not crc16(ack)
+            except (CannotConnect, ProtocolError):
+                acknowledged = False
+            if not acknowledged:
+                await asyncio.sleep(1)
+            await self._identity(expected_id)
+            actual = tuple(await self._read_block(control.register, control.size))
+            matches = actual == words
+            if control.platform == "text":
+                drift = (clock_value(actual) - clock_value(words)).total_seconds()
+                matches = 0 <= drift <= monotonic() - sent + 1
+            if not matches:
+                raise ProtocolError("Readback differs")
+        except (
+            CannotConnect,
+            ProtocolError,
+            WrongInverter,
+            ValueError,
+            TimeoutError,
+        ) as exc:
+            self.registers.clear()
+            self.last_full = None
+            raise Unconfirmed(
+                "Outcome unknown. Check the inverter before retrying"
+            ) from exc
+        reg.update(enumerate(actual, control.register))
+        self.registers.update(reg)
+        return acknowledged

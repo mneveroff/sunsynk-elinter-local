@@ -107,14 +107,16 @@ class DirectFlow(ConfigFlow, domain=DOMAIN):
 class DirectOptions(OptionsFlowWithReload):
     async def async_step_init(self, user_input=None):
         entry = self.config_entry
-        supports_timer = entry.data["model"] == SUNSYNK
+        is_sunsynk = entry.data["model"] == SUNSYNK
         if user_input is not None:
             data = {"poll_interval": int(user_input["poll_interval"])}
-            if supports_timer and "live_interval" in user_input:
+            if is_sunsynk and "live_interval" in user_input:
                 data["live_interval"] = user_input["live_interval"]
-            if supports_timer and user_input.get("timer_controls") is True:
+            if is_sunsynk and user_input.get("sync_clock") is True:
+                data["sync_clock"] = True
+            if is_sunsynk and user_input.get("timer_controls") is True:
                 data["timer_controls"] = True
-            if supports_timer:
+            if is_sunsynk:
                 selected = user_input.get("controls", [])
                 if selected:
                     data["controls"] = list(selected)
@@ -125,7 +127,7 @@ class DirectOptions(OptionsFlowWithReload):
                 default=entry.options.get("poll_interval", DEFAULT_INTERVAL),
             ): number(15, 300)
         }
-        if supports_timer:
+        if is_sunsynk:
             fields[
                 vol.Optional(
                     "live_interval", default=entry.options.get("live_interval", "10")
@@ -135,6 +137,11 @@ class DirectOptions(OptionsFlowWithReload):
                     options=["0", "5", "10"], mode=SelectSelectorMode.DROPDOWN
                 )
             )
+            fields[
+                vol.Optional(
+                    "sync_clock", default=entry.options.get("sync_clock", False)
+                )
+            ] = bool
             fields[
                 vol.Optional(
                     "timer_controls", default=entry.options.get("timer_controls", False)

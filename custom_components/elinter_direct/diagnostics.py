@@ -5,6 +5,8 @@ async def async_get_config_entry_diagnostics(hass, entry):
     coordinator = entry.runtime_data
     return {
         "profile": entry.data["model"],
+        "clock_sync_enabled": coordinator.client.clock_sync_enabled,
+        "last_clock_check": coordinator.last_clock_check,
         "interval": coordinator.interval,
         "grouped": coordinator.client.grouped,
         "requests": coordinator.client.requests,

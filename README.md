@@ -71,6 +71,7 @@ Sunsynk also shows daily and lifetime energy, house demand, fault codes, the inv
 On a supported single-phase Sunsynk, [choose the settings you need](docs/install/README.md#optional-controls) in the integration options.
 For example, you can set the start time, power, target SOC and charge source for each of the six programmes.
 Direct reads back each change and leaves the existing sensors in place.
+You can also [sync the inverter clock daily](docs/controls.md#daily-clock-sync) without enabling manual controls.
 
 Open the inverter device to see its readings under **Sensors**.
 If you enable controls, they appear under **Configuration** on the same page.

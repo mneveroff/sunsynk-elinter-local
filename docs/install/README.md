@@ -59,9 +59,12 @@ A set of reads takes a few more seconds.
 
 ## Optional controls
 
-Leave **Allow timer power changes** off and **Additional inverter controls** empty for monitoring only.
+For monitoring only, leave **Sync inverter clock daily** and **Allow timer power changes** off and **Additional inverter controls** empty.
 Controls are experimental and available on the single-phase Sunsynk profile up to 5 kW.
 Sol-Ark is read-only.
+
+To correct clock drift only, follow [Daily clock sync](../controls.md#daily-clock-sync).
+For manual controls, follow these steps.
 
 1. Check that no other controller changes these settings.
    Changes to an active slot, charging limit or export setting can take effect immediately.
@@ -86,7 +89,7 @@ A slot with a zero power limit has no power control until the inverter reports a
 Use whole minutes for start times.
 Keep all six starts distinct and in order, with the same first slot after midnight.
 
-Clear the selections and turn off the power option to remove the controls.
+Clear the selections and turn off both switches to return to monitoring only.
 The inverter retains the settings you applied.
 See [all controls and test coverage](../controls.md).
 

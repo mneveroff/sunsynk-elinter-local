@@ -6,12 +6,15 @@ import tempfile
 import unittest
 from datetime import UTC, datetime
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import yaml
 from homeassistant import bootstrap, config_entries, core, loader
 from homeassistant.helpers import issue_registry as ir
-from homeassistant.helpers.event import async_track_state_change_event
+from homeassistant.helpers.event import (
+    async_track_state_change_event,
+    async_track_time_change,
+)
 from logger_sim import PAIR, Logger
 
 from custom_components.elinter_direct.diagnostics import (
@@ -309,23 +312,37 @@ class Setup(unittest.IsolatedAsyncioTestCase):
                                     hass.states.get(entity).state, expected
                                 )
                             self.assertEqual(len(log.writes), 5)
+                            cancel = await self.check_daily_sync(hass, entry, log)
                             snap.side_effect = None
 
                         options = await hass.config_entries.options.async_init(
                             entry.entry_id
+                        )
+                        self.assertEqual(
+                            "sync_clock" in options["data_schema"].schema,
+                            model == SUNSYNK,
                         )
                         await hass.config_entries.options.async_configure(
                             options["flow_id"],
                             {
                                 "poll_interval": 60,
                                 **(
-                                    {"timer_controls": False, "controls": []}
+                                    {
+                                        "timer_controls": False,
+                                        "controls": [],
+                                        "sync_clock": False,
+                                    }
                                     if model == SUNSYNK
                                     else {}
                                 ),
                             },
                         )
                         await hass.async_block_till_done()
+                        if model == SUNSYNK:
+                            cancel.assert_called_once_with()
+                            self.assertFalse(
+                                entry.runtime_data.client.clock_sync_enabled
+                            )
                         self.assertTrue(coordinator.client.session.closed)
                         self.assertEqual(entry.runtime_data.interval, 60)
                         active_session = entry.runtime_data.client.session
@@ -337,6 +354,67 @@ class Setup(unittest.IsolatedAsyncioTestCase):
                         self.assertTrue(active_session.closed)
             finally:
                 await hass.async_stop(force=True)
+
+    async def check_daily_sync(self, hass, entry, log):
+        module = "custom_components.elinter_direct"
+        options = await hass.config_entries.options.async_init(entry.entry_id)
+        cancel = Mock()
+
+        def track(*args, **kwargs):
+            cancel.side_effect = async_track_time_change(*args, **kwargs)
+            return cancel
+
+        with patch(f"{module}.async_track_time_change", side_effect=track) as schedule:
+            await hass.config_entries.options.async_configure(
+                options["flow_id"],
+                {
+                    "poll_interval": 30,
+                    "sync_clock": True,
+                    "timer_controls": False,
+                    "controls": [],
+                },
+            )
+            await hass.async_block_till_done()
+        coord = entry.runtime_data
+        schedule.assert_called_once_with(
+            hass, coord.async_sync_clock, hour=12, minute=0, second=0
+        )
+        self.assertFalse(coord.client.enabled)
+        self.assertFalse(hass.states.async_all("text"))
+        self.assertEqual(len(log.writes), 5)
+        report = coord.data["last_report"]
+        noon = datetime(2026, 2, 3, 12, tzinfo=UTC)
+        with patch(f"{module}.local_now", return_value=noon):
+            await coord.async_sync_clock(noon)
+            await coord.async_sync_clock(noon)
+        self.assertEqual(len(log.writes), 6)
+        self.assertEqual(log.writes[-1][0], 22)
+        self.assertEqual(coord.data["last_report"], report)
+        self.assertEqual(
+            hass.states.get("sensor.sunsynk_e_linter_direct_inverter_time").state,
+            "2026-02-03 12:00:00",
+        )
+        diagnostics = await async_get_config_entry_diagnostics(hass, entry)
+        self.assertEqual(diagnostics["last_clock_check"]["outcome"], "corrected")
+        coord.failures = 1
+        await coord.async_sync_clock(noon.replace(day=4))
+        self.assertEqual(coord.last_clock_check["outcome"], "skipped")
+        self.assertEqual(len(log.writes), 6)
+        coord.failures = 0
+        with (
+            patch(f"{module}.local_now", return_value=noon.replace(day=5)),
+            patch.object(
+                coord.client, "_identity", side_effect=[PAIR, WrongInverter()]
+            ),
+            self.assertLogs(module, level="WARNING"),
+            patch.object(coord, "async_request_refresh") as refresh,
+        ):
+            await coord.async_sync_clock(noon.replace(day=5))
+            await coord.async_sync_clock(noon.replace(day=5))
+            refresh.assert_awaited_once()
+        self.assertEqual(coord.last_clock_check["outcome"], "unconfirmed")
+        self.assertEqual(len(log.writes), 7)
+        return cancel
 
     async def check_busy(self, hass, entry, snap, simulate, controls, log):
         coord = entry.runtime_data

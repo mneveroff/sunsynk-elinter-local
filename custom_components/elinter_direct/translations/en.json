@@ -43,12 +43,14 @@
         "data": {
           "poll_interval": "Full refresh interval in seconds",
           "live_interval": "Live power interval in seconds",
+          "sync_clock": "Sync inverter clock daily",
           "timer_controls": "Allow timer power changes",
           "controls": "Additional inverter controls"
         },
         "data_description": {
           "poll_interval": "Choose 15 to 300 seconds. Increase the interval if the logger misses updates.",
           "live_interval": "With a 30-second full refresh, update power and battery readings every 5 or 10 seconds. Choose 0 to turn off extra reads.",
+          "sync_clock": "At noon in the Home Assistant time zone, set the inverter clock if it differs by more than 30 seconds. Check your time zone and turn off other clock sync tools first.",
           "timer_controls": "Experimental. Adds six number controls for Sunsynk timer power. Changing a value changes the inverter. Use only on a trusted network with one controller.",
           "controls": "Choose only the settings you need. Each selection enables real changes on the inverter. Leave empty for no additional controls. Use one writer and check battery and export limits first."
         }

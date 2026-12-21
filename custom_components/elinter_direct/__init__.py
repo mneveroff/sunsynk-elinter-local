@@ -5,16 +5,25 @@ from collections import deque
 from datetime import UTC, datetime, timedelta
 from time import monotonic
 
-from homeassistant.config_entries import ConfigEntry
+from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.event import async_track_time_change
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.util.dt import now as local_now
 
-from .driver.api import CannotConnect, ElinterClient, LoggerBusy, WrongInverter
+from .driver.api import (
+    CLOCK_DRIFT_SECONDS,
+    CannotConnect,
+    ElinterClient,
+    LoggerBusy,
+    WrongInverter,
+)
 from .driver.const import DEFAULT_INTERVAL, DOMAIN, SUNSYNK
+from .driver.controls import Unconfirmed
 from .driver.profiles import PROFILES
 from .driver.protocol import ProtocolError
 from .driver.transport import logger_session
@@ -52,12 +61,14 @@ class InverterCoordinator(DataUpdateCoordinator):
             grouped=True,
             on_snapshot_busy=self._hold_readings,
             controls=entry.options.get("controls", ()),
+            sync_clock=entry.options.get("sync_clock", False),
             timer_controls=entry.options.get("timer_controls", False),
         )
         self.interval = entry.options.get("poll_interval", DEFAULT_INTERVAL)
         self.live_interval = 0
         if entry.data["model"] == SUNSYNK and self.interval == DEFAULT_INTERVAL:
             self.live_interval = int(entry.options.get("live_interval", "10"))
+        self.last_clock_check = None
         self.next_full = 0.0
         self.last_read = None
         self._busy_expiry = None
@@ -109,6 +120,48 @@ class InverterCoordinator(DataUpdateCoordinator):
         values = PROFILES[self.client.model].decode(self.client.registers)
         self.data = {**values, "last_report": self.data["last_report"]}
         self.async_update_listeners()
+
+    async def async_sync_clock(self, now: datetime):
+        """Check once at local noon. A missed check waits until the next day."""
+        entry = self.config_entry
+        today = now.date().isoformat()
+        if self.last_clock_check and self.last_clock_check["date"] == today:
+            return
+
+        def ready():
+            return (
+                entry.state is ConfigEntryState.LOADED
+                and entry.runtime_data is self
+                and entry.options.get("sync_clock") is True
+                and self.last_update_success
+                and not self.failures
+                and not self.holding_readings
+                and self.client.last_full is not None
+            )
+
+        start = monotonic()
+        check = self.last_clock_check = {"date": today, "outcome": "checking"}
+        try:
+            drift = await self.client.sync_clock(
+                entry.unique_id, local_now, ready=ready
+            )
+        except Unconfirmed:
+            check["outcome"] = "unconfirmed"
+            self.logger.warning("Clock change unconfirmed. Check the inverter clock")
+            self.async_update_listeners()
+            await self.async_request_refresh()
+        except PermissionError:
+            check["outcome"] = "skipped"
+        except (CannotConnect, WrongInverter, ProtocolError, ValueError, TimeoutError):
+            check["outcome"] = "read_failed"
+            self.logger.warning("Daily clock check failed. No change sent")
+        else:
+            corrected = abs(drift) > CLOCK_DRIFT_SECONDS
+            check["outcome"] = "corrected" if corrected else "within_tolerance"
+            if corrected and ready():
+                self.apply_readback()
+        finally:
+            check["duration_ms"] = round((monotonic() - start) * 1000)
 
     async def _async_update_data(self):
         issue_id = f"wrong_inverter_{self.config_entry.entry_id}"
@@ -184,6 +237,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    if coordinator.client.clock_sync_enabled:
+        entry.async_on_unload(
+            async_track_time_change(
+                hass, coordinator.async_sync_clock, hour=12, minute=0, second=0
+            )
+        )
     return True
 
 
