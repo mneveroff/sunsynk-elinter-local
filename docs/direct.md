@@ -60,7 +60,9 @@ The Ethernet logger tested here rejected connections on recently used ports.
 This does not change network settings for other integrations.
 
 A normal poll has a 40-second deadline.
-If a request times out or the logger sends an invalid HTTP payload, Direct retries that register group twice, waiting one second and then three seconds.
+If a read times out, the HTTP payload is invalid or the reply is truncated or fails its checksum, Direct retries that group up to twice.
+It waits one second before the first retry and three seconds before the second.
+These failures share one retry limit, even when they occur during readback after a write.
 For identity and control checks, a `busy` reply delays the first retry by five seconds and the second by ten.
 If the logger replies `busy` during a data read, Direct immediately discards the partial set.
 It waits five seconds, checks the inverter identity and starts the full set again once.
@@ -69,7 +71,8 @@ Only this restart extends the deadline to 60 seconds from the start of the poll.
 It does not repeat a write.
 During that time Home Assistant keeps the last complete readings.
 Check Last report to see when they were collected.
-A bad frame or changed identity ends the poll.
+Direct discards a poll if it runs out of retries.
+A valid frame with the wrong unit ID or an unexpected register count ends the poll immediately, as does a change of inverter identity.
 If the logger replies `busy`, Home Assistant keeps the last sensor readings for up to 60 seconds from the last successful live or full read.
 Retries do not extend this deadline or change **Last report**, which records the last full read.
 Controls stay unavailable until a fresh full read succeeds.
@@ -80,6 +83,7 @@ After a failed poll, Direct tries a full read after five seconds.
 If the next poll also fails, Direct waits 15 seconds before trying again.
 Further failures use the configured interval, then double it on each failure up to five minutes.
 Diagnostics count successful polls, failed polls, busy responses and individual retries since the integration loaded.
+`damaged_frames` counts short or checksum-invalid register replies, including failures recovered by a later read.
 A failed poll still counts as a failure while the last readings are visible.
 `holding_readings` shows whether the grace period is active and `held_polls` counts failed polls covered by it.
 `busy_recoveries` counts complete polls that succeeded after this restart.

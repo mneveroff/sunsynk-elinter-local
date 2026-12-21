@@ -17,6 +17,7 @@ async def async_get_config_entry_diagnostics(hass, entry):
         "successful_polls": coordinator.successful_polls,
         "failed_polls": coordinator.failed_polls,
         "retries": coordinator.client.retries,
+        "damaged_frames": coordinator.client.damaged_frames,
         "busy_responses": coordinator.client.busy_responses,
         "busy_recoveries": coordinator.client.busy_recoveries,
         "unsupported_blocks": sorted(coordinator.client.unsupported),

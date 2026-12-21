@@ -25,6 +25,10 @@ class ProtocolError(Exception):
     pass
 
 
+class DamagedFrame(ProtocolError):
+    """The register reply was incomplete or failed its checksum."""
+
+
 class UnsupportedRange(ProtocolError):
     pass
 
@@ -59,7 +63,7 @@ def read_frame(address: int, start: int, count: int) -> bytes:
 
 def decode_response(frame: bytes, address: int, count: int) -> list[int]:
     if len(frame) < 5 or crc16(frame):
-        raise ProtocolError("Truncated frame or invalid checksum")
+        raise DamagedFrame("Truncated frame or invalid checksum")
     unit, function, size = frame[:3]
     if unit != address:
         raise ProtocolError("Unexpected unit ID")

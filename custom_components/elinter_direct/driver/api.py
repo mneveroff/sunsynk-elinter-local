@@ -22,6 +22,7 @@ from .controls import (
 )
 from .profiles import PROFILES
 from .protocol import (
+    DamagedFrame,
     ProtocolError,
     UnsupportedLength,
     UnsupportedRange,
@@ -117,6 +118,7 @@ class ElinterClient:
         self.timeout = aiohttp.ClientTimeout(total=timeout)
         self.unsupported = set()
         self.retries = 0
+        self.damaged_frames = 0
         self.busy_responses = 0
         self.busy_recoveries = 0
         self.url = f"http://{self.host}:{port}/fdbg.cgi"
@@ -124,7 +126,12 @@ class ElinterClient:
 
     async def _read(self, start: int, count: int) -> list[int]:
         request = read_frame(self.address, start, count)
-        return decode_response(await self._exchange(request), self.address, count)
+        reply = await self._exchange(request)
+        try:
+            return decode_response(reply, self.address, count)
+        except DamagedFrame:
+            self.damaged_frames += 1
+            raise
 
     async def _exchange(self, request: bytes) -> bytes:
         self.requests += 1
@@ -154,11 +161,11 @@ class ElinterClient:
     async def _read_block(
         self, start: int, count: int, *, in_snapshot: bool = False
     ) -> list[int]:
-        """Give a busy logger time to respond within the shared poll deadline."""
+        """Retry transient read failures within the shared poll deadline."""
         for pause, busy_pause in ((1, 5), (3, 10)):
             try:
                 return await self._read(start, count)
-            except (CannotConnect, InvalidEnvelope) as err:
+            except (CannotConnect, InvalidEnvelope, DamagedFrame) as err:
                 if in_snapshot and isinstance(err, LoggerBusy):
                     raise
                 await asyncio.sleep(
