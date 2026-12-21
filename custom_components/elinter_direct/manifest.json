@@ -1,6 +1,7 @@
 {
   "domain": "elinter_direct",
   "name": "E-Linter Direct",
+  "categories": ["energy.solar_batteries"],
   "codeowners": ["@mneveroff"],
   "config_flow": true,
   "documentation": "https://github.com/mneveroff/sunsynk-elinter-local",
