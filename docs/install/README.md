@@ -4,28 +4,34 @@ Use Home Assistant Core 2026.12 or later.
 [Check the inverter and logger models](../../README.md#compatibility).
 If you use the old DNS receiver, read the [migration guide](../migration.md) first.
 
-## Download the integration
+## Install from Marketplace
+
+1. Open **Settings → Marketplace** as an administrator and search for **E-Linter Direct**.
+2. Select **Install**, check the version and confirm.
+3. Restart Home Assistant, then [connect the logger](#connect-the-logger).
 
 [![Open E-Linter Direct in Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=mneveroff&repository=sunsynk-elinter-local&category=integration)
 
-Choose one method.
+<details>
+<summary>Marketplace screenshots</summary>
 
-- **Marketplace**. [Open the repository](https://my.home-assistant.io/redirect/marketplace_repository/?owner=mneveroff&repository=sunsynk-elinter-local&category=integration) or select **Settings → Marketplace → Add from link** and enter `mneveroff/sunsynk-elinter-local`.
-  Connect GitHub if prompted, add the repository and select **Install**.
-  This is a custom repository.
-- **HACS**. Under **Custom repositories**, add `https://github.com/mneveroff/sunsynk-elinter-local` as an **Integration**.
-  Search for **E-Linter Direct** and download it.
-- **Manual**. Download the source archive from [Releases](https://github.com/mneveroff/sunsynk-elinter-local/releases).
-  Copy the entire [elinter_direct](../../custom_components/elinter_direct) folder into the Home Assistant configuration directory under `custom_components`.
-  Check for `custom_components/elinter_direct/manifest.json`.
-
-In Marketplace, check the integration name and version before you confirm.
+The version number in these examples may differ from the one you see.
 
 ![E-Linter Direct in Marketplace with the Install button](listing.png)
 
 ![Marketplace asks for confirmation before installing community code](confirmation.png)
 
-Restart Home Assistant Core after installation.
+</details>
+
+<details>
+<summary>Manual installation without Marketplace</summary>
+
+1. Download the source archive from the [latest release](https://github.com/mneveroff/sunsynk-elinter-local/releases/latest) and extract it.
+2. Copy the entire [elinter_direct](../../custom_components/elinter_direct) folder into `custom_components` next to `configuration.yaml`.
+   Check that `custom_components/elinter_direct/manifest.json` exists.
+3. Restart Home Assistant.
+
+</details>
 
 ## Connect the logger
 
@@ -54,8 +60,9 @@ Compare **Battery SOC** and **Grid voltage** with the inverter.
 ## Adjust the interval
 
 Select the gear next to the device under **Devices & services → E-Linter Direct**.
-Choose 15 to 300 seconds.
-A set of reads takes a few more seconds.
+Choose a full reading interval between 15 and 300 seconds.
+At the default 30 seconds, Sunsynk power, battery and grid connection readings refresh every 10 seconds.
+[How the intervals work](../direct.md#recovery)
 
 ## Optional controls
 

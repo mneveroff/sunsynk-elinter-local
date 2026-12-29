@@ -18,18 +18,18 @@ You need no extra Modbus adapter, DNS changes or MQTT broker.
 
 ## Installation
 
-1. Use Home Assistant Core 2026.12 or later.
-   Find the logger’s IPv4 address in your router and reserve it.
-   Check the [tested models](#compatibility) below.
-2. [Open E-Linter Direct in Marketplace](https://my.home-assistant.io/redirect/marketplace_repository/?owner=mneveroff&repository=sunsynk-elinter-local&category=integration) or enter `mneveroff/sunsynk-elinter-local` in **Settings → Marketplace → Add from link**.
-   Choose **Integration** if asked, install **E-Linter Direct** and restart Home Assistant.
-3. Under **Settings → Devices & services → Add integration**, search for **E-Linter Direct**.
-   Enter the logger address and select your inverter model.
+Use Home Assistant Core 2026.12 or later.
+[Check your inverter and logger](#compatibility) and reserve the logger’s IPv4 address in your router.
+
+1. Open **Settings → Marketplace** and search for **E-Linter Direct**.
+   Select **Install**, confirm and restart Home Assistant.
+2. Open **Settings → Devices & services → Add integration** and search for **E-Linter Direct**.
+   Enter the logger’s IP address and select your inverter model.
    Leave the unit ID at 1 unless your installer changed it.
-4. Open the device and check that **Last report** advances.
+3. Open the device and check that **Last report** advances.
    Compare the readings with your inverter.
 
-[Setup screenshots, HACS and manual installation](docs/install/README.md)
+[Setup screenshots and manual installation](docs/install/README.md)
 
 ## Home Assistant dashboard
 
