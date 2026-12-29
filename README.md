@@ -47,16 +47,13 @@ Sol-Ark has a different set of sensors.
 | Sunsynk SYNK-5K-SG04LP1, single phase | AEMT-0005-01, firmware 48G0125302R | Ethernet on one installation. All 64 entities returned readings. |
 | Sol-Ark 18K PV, split phase | Factory E-Linter adapter | Experimental. I tested the 33 sensors with simulated data only. |
 
-Wi-Fi on the same adapter worked with the old receiver.
-I have yet to verify direct polling over Wi-Fi or with a Wi-Fi-only stick.
-Other models and three-phase inverters are unverified.
+Wi-Fi, other logger models and three-phase inverters are unverified.
 Solarman V5 loggers use a different protocol.
 
 ### Community reports
 
 [Report your setup](https://github.com/mneveroff/home-assistant-apps/issues/new?template=elinter.yml) · [Browse reports](https://github.com/mneveroff/home-assistant-apps/issues?q=is%3Aissue%20label%3Acompatibility%20label%3Aelinter) · [HA Community](https://community.home-assistant.io/t/1039837)
 
-I’ll add reviewed results to the [compatibility table](#compatibility).
 Please include the inverter model, logger model, firmware and connection type.
 Leave out serial numbers and network addresses.
 
