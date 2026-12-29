@@ -6,11 +6,11 @@ If you use the old DNS receiver, read the [migration guide](../migration.md) fir
 
 ## Install from Marketplace
 
+[![Open E-Linter Direct in Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=mneveroff&repository=sunsynk-elinter-local&category=integration)
+
 1. Open **Settings → Marketplace** as an administrator and search for **E-Linter Direct**.
 2. Select **Install**, check the version and confirm.
 3. Restart Home Assistant, then [connect the logger](#connect-the-logger).
-
-[![Open E-Linter Direct in Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=mneveroff&repository=sunsynk-elinter-local&category=integration)
 
 <details>
 <summary>Marketplace screenshots</summary>
@@ -40,7 +40,11 @@ Set up one inverter per logger.
 1. Find the logger in your router’s client list and reserve its IPv4 address.
    Allow Home Assistant to reach the logger on TCP 80.
    Keep this port off the public internet.
-2. Open **Settings → Devices & services → Add integration** and search for **E-Linter Direct**.
+2. After Home Assistant restarts, use the button below and select **OK** to open the logger setup form.
+   You can also open **Settings → Devices & services → Add integration** and search for **E-Linter Direct**.
+
+   [![Set up E-Linter Direct in Home Assistant](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=elinter_direct)
+
 3. Enter the logger address, choose the exact inverter model and select **Submit**.
    The address in the screenshot is an example.
    The unit ID is usually 1.
